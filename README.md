@@ -1,8 +1,12 @@
 # thread-power-lab — Thread 低功耗实验
 
+[English](README.en.md) | **简体中文**
+
 > 同一块 **XIAO ESP32-C5 + Grove BME680**，在 **纯 Thread（无 Wi-Fi / 无 BLE）** 网络上，
 > 对比两种应用层 **ESPHome（native API over Thread）** 与 **Matter（Matter over Thread）**
 > 的功耗形态，并给出可交叉验证的固件、源码与原始数据。
+
+相关参考项目：[zigbee-vs-wifi-lowpower-test](https://github.com/Atul-8/zigbee-vs-wifi-lowpower-test) —— Seeed XIAO ESP32-C5 + Grove BME680 上的受控 Zigbee vs WiFi（ESPHome）功耗基准，6 个变体，每个 600 s。
 
 ## 结论（2026-12-17 定稿）
 

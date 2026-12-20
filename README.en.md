@@ -1,8 +1,12 @@
 # thread-power-lab — Thread Low-Power Experiments
 
+**English** | [简体中文](README.md)
+
 > On the same **XIAO ESP32-C5 + Grove BME680**, on a **pure Thread network (no Wi-Fi / no BLE)**,
 > we compare the power consumption profiles of two application layers, **ESPHome (native API over Thread)** and **Matter (Matter over Thread)**,
 > and provide firmware, source code, and raw data for cross-verification.
+
+Related benchmark: [zigbee-vs-wifi-lowpower-test](https://github.com/Atul-8/zigbee-vs-wifi-lowpower-test) — Controlled Zigbee vs WiFi (ESPHome) power benchmark on Seeed XIAO ESP32-C5 + Grove BME680, 6 variants, 600 s each.
 
 ## Conclusions (finalized 2026-12-17)
 
