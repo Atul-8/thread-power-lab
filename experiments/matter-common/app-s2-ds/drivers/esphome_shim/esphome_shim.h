@@ -1,5 +1,5 @@
 ﻿// Minimal ESPHome compatibility layer so that ESPHome's OWN BME680 driver
-// (drivers/esphome_bme680/bme680.cpp|h, copied verbatim from esphome 2026.11.3, MIT) can run
+// (drivers/esphome_bme680/bme680.cpp|h, copied verbatim from esphome 2026.11.3, GPL-3.0 C++ runtime) can run
 // inside the esp-matter example. Only the symbols that driver touches are implemented; the
 // driver file itself is untouched, so the register sequence, calibration math, oversampling,
 // IIR filter and heater handling are exactly the code the ESPHome cells run.

@@ -44,3 +44,7 @@ Conventions:
 - [One measurement = one session (Session): when it starts, when it ends, where the data is, and how to analyze it](../tools/power-bench/vendor/iotpower_cc_host/docs/session-guide.en.md)
 - [User manual: how to use the power consumption monitoring software](../tools/power-bench/vendor/iotpower_cc_host/docs/user-guide.en.md)
 
+## Licensing and attribution
+
+- [Attribution and Third-Party Code](../ATTRIBUTION.en.md)
+

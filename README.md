@@ -91,6 +91,16 @@ tools/         bench（采集守护/导出/汇总）、capture（门禁）、ana
 - 交付包采用 15×120 s 连续分段拼接（仪表当天掉线 5 次，分段+重试保证不丢整段）；
 - Matter 深睡期间对 HA 呈现离线（订阅不跨重启），这是芯片深睡的固有权衡；解决需 ICD（未启用）。
 
+## 致谢与第三方代码
+
+本项目参考并集成了多个第三方项目与公开资料，完整来源、路径和许可证清单见 [ATTRIBUTION.md](ATTRIBUTION.md)。
+
+- [ESPHome](https://github.com/esphome/esphome/tree/2026.11.3)：BME680 组件与构建工具；其中 ESPHome BME680 的 C++ 驱动为 **GPL-3.0**。
+- [ESP-IDF](https://github.com/espressif/esp-idf)、[OpenThread](https://github.com/openthread/openthread)、[esp-matter](https://github.com/espressif/esp-matter)、[Matter SDK/connectedhomeip](https://github.com/project-chip/connectedhomeip)：构建环境、Thread 协议栈与 Matter 覆盖层基础。
+- [IoT Power CC host](tools/power-bench/vendor/iotpower_cc_host/README.md)：随仓库内置的 MIT 上位机，用于电流采集与协议解码。
+- [zigbee-vs-wifi-lowpower-test](https://github.com/Atul-8/zigbee-vs-wifi-lowpower-test)：同一 Seeed XIAO ESP32-C5 + Grove BME680 平台上的 Zigbee vs WiFi 受控基准。
+- [Bosch BME680](https://www.bosch-sensortec.com/products/environmental-sensors/gas-sensors/bme680/)：传感器与数据手册参考；本项目使用 ESPHome 的驱动实现，未内置 Bosch 的 BME68x SensorAPI。
+
 ## 许可证
 
-本项目采用 MIT License，详见 [LICENSE](LICENSE)。第三方组件保留其各自许可证；随附的 IoT Power CC 上位机许可信息见 [NOTICE](tools/power-bench/vendor/iotpower_cc_host/NOTICE.md)。
+本项目自有代码采用 MIT License，详见 [LICENSE](LICENSE)。第三方组件保留其各自许可证，其中包括以 GPL-3.0 发布的 ESPHome BME680 C++ 驱动；完整清单见 [ATTRIBUTION.md](ATTRIBUTION.md)。随附的 IoT Power CC 上位机许可信息见 [NOTICE](tools/power-bench/vendor/iotpower_cc_host/NOTICE.md)。

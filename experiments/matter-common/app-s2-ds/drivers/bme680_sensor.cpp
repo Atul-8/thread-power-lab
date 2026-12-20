@@ -1,6 +1,6 @@
-// Adapter: runs ESPHome's own BME680 driver (vendored verbatim under drivers/esphome_bme680,
-// MIT) inside the esp-matter sensors example, so the Matter and ESPHome cells read the sensor
-// with literally the same code and configuration.
+// Adapter: runs ESPHome's own BME680 driver (vendored verbatim under drivers/esphome_bme680/,
+// GPL-3.0 C++ runtime; see root ATTRIBUTION.md) inside the esp-matter sensors example, so the
+// Matter and ESPHome cells read the sensor with literally the same code and configuration.
 //
 // Public API is unchanged (bme680_sensor.h), so app_main.cpp only ever talks to this adapter.
 #include "bme680_sensor.h"

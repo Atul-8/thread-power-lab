@@ -1,5 +1,5 @@
 // BME680 temperature/humidity source for the esp-matter sensors example.
-// Wraps the Bosch BME68x SensorAPI (BSD-3-Clause, see drivers/bme68x/) on the same legacy
+// Runs ESPHome's BME680 driver (vendored under drivers/esphome_bme680/) on the same legacy
 // I2C driver the example already uses (GPIO9/10, address 0x76), so the Matter path reports the
 // real on-board sensor instead of the bring-up stub.
 //

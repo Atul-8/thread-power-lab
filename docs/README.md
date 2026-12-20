@@ -41,3 +41,7 @@
 - [一次测量 = 一个会话（Session）：什么时候开始、什么时候结束、数据在哪、怎么分析](../tools/power-bench/vendor/iotpower_cc_host/docs/session-guide.md)
 - [用户手册：功耗检测软件怎么用](../tools/power-bench/vendor/iotpower_cc_host/docs/user-guide.md)
 
+## 许可与致谢
+
+- [参考与第三方代码声明（ATTRIBUTION）](../ATTRIBUTION.md)
+

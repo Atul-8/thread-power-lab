@@ -91,6 +91,16 @@ tools/         bench (capture daemon / export / summary), capture (gate), analys
 - The delivery package uses 15×120 s continuous segmented stitching (the meter went offline 5 times that day; segmentation + retry ensures that no full segment is lost);
 - During deep sleep, Matter appears offline to HA (subscriptions do not survive a restart); this is an inherent trade-off of chip deep sleep. Resolving it requires ICD (not enabled).
 
+## Acknowledgements and Third-Party Code
+
+This project references and integrates several third-party projects and public documents. The complete source, path, and license list is in [ATTRIBUTION.en.md](ATTRIBUTION.en.md).
+
+- [ESPHome](https://github.com/esphome/esphome/tree/2026.11.3): BME680 component and build tooling; the ESPHome BME680 C++ driver is **GPL-3.0**.
+- [ESP-IDF](https://github.com/espressif/esp-idf), [OpenThread](https://github.com/openthread/openthread), [esp-matter](https://github.com/espressif/esp-matter), [Matter SDK/connectedhomeip](https://github.com/project-chip/connectedhomeip): build environment, Thread stack, and Matter overlay foundations.
+- [IoT Power CC host](tools/power-bench/vendor/iotpower_cc_host/README.en.md): vendored MIT host-side application for current capture and protocol decoding.
+- [zigbee-vs-wifi-lowpower-test](https://github.com/Atul-8/zigbee-vs-wifi-lowpower-test): Zigbee vs WiFi controlled benchmark on the same Seeed XIAO ESP32-C5 + Grove BME680 platform.
+- [Bosch BME680](https://www.bosch-sensortec.com/products/environmental-sensors/gas-sensors/bme680/): sensor/datasheet reference; this project uses the ESPHome driver implementation and does not vendor Bosch's BME68x SensorAPI.
+
 ## License
 
-This project is licensed under the MIT License; see [LICENSE](LICENSE). Third-party components retain their own licenses; see the vendored IoT Power CC [NOTICE](tools/power-bench/vendor/iotpower_cc_host/NOTICE.md).
+This project's own code is licensed under the MIT License; see [LICENSE](LICENSE). Third-party components retain their own licenses, including the ESPHome BME680 C++ driver distributed under GPL-3.0; see [ATTRIBUTION.en.md](ATTRIBUTION.en.md) for the full list. See the vendored IoT Power CC [NOTICE](tools/power-bench/vendor/iotpower_cc_host/NOTICE.md) for its license information.
