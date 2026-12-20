@@ -15,7 +15,7 @@
 
 ## 项目入口
 
-- [thread-power-lab — Thread 低功耗实验](../README.md)
+- [thread-power-lab — Thread 低功耗实验](../README.zh-CN.md)
 
 ## 实验
 

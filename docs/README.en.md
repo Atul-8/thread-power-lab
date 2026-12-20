@@ -15,7 +15,7 @@ Conventions:
 
 ## Project entry
 
-- [thread-power-lab — Thread Low-Power Experiments](../README.en.md)
+- [thread-power-lab — Thread Low-Power Experiments](../README.md)
 
 ## Experiments
 
