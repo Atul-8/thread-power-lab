@@ -1,0 +1,9 @@
+﻿# S2/S3: run the Matter node as a Thread MTD child with a slow data poll (custom SED).
+# The Matter-level ICD route exists upstream (CONFIG_ENABLE_ICD_SERVER, depends on MTD; see
+# esp-matter/examples/icd_app) but is NOT enabled here -- see docs/LOWPOWER-SOURCES.md section 0.
+CONFIG_OPENTHREAD_FTD=n
+CONFIG_OPENTHREAD_MTD=y
+
+# A child keeps the radio off between polls; keep the console quiet-ish to resemble production.
+CONFIG_OPENTHREAD_LOG_LEVEL_DYNAMIC=n
+CONFIG_OPENTHREAD_LOG_LEVEL_NOTE=y

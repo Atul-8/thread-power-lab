@@ -1,0 +1,10 @@
+substitutions:
+  exp_name: esphome-lightsleep-noiot
+  ot_device_type: MTD
+  ot_poll: 120s
+  ot_output_power: 10
+
+packages:
+
+  base: !include base.yaml
+  sensor: !include sensor.generated.yaml

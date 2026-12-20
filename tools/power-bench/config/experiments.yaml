@@ -1,0 +1,15 @@
+# power-bench experiment defaults. Must mirror ../experiment.yaml
+# (tests/test_contract.py checks the shared values when the parent file exists).
+
+defaults:
+  interval_s: 120
+  window_s: 1800
+  warmup_s: 60
+  voltage_v: 3.8
+  battery_mAh: 1600
+
+experiments:
+  th0: {name: th0-always-on}
+  th2: {name: th2-light-sleep}
+  th4: {name: th4-deep-sleep}
+  th6: {name: th6-sleep-only}

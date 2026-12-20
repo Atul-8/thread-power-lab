@@ -1,0 +1,199 @@
+diff --git a/examples/sensors/main/CMakeLists.txt b/examples/sensors/main/CMakeLists.txt
+index e7486af..8cd0158 100644
+--- a/examples/sensors/main/CMakeLists.txt
++++ b/examples/sensors/main/CMakeLists.txt
+@@ -1,4 +1,5 @@
+ idf_component_register(SRC_DIRS          "." "drivers"
+-                       PRIV_INCLUDE_DIRS "." "drivers" "${ESP_MATTER_PATH}/examples/common/utils")
++                       PRIV_INCLUDE_DIRS "." "drivers" "${ESP_MATTER_PATH}/examples/common/utils"
++                       PRIV_REQUIRES esp_matter openthread ieee802154 driver app_reset esp_bsp_generic nvs_flash)
+ 
+ target_compile_options(${COMPONENT_LIB} PRIVATE "-DCHIP_HAVE_CONFIG_H")
+diff --git a/examples/sensors/main/app_main.cpp b/examples/sensors/main/app_main.cpp
+index cea03fe..8d09ecb 100644
+--- a/examples/sensors/main/app_main.cpp
++++ b/examples/sensors/main/app_main.cpp
+@@ -12,9 +12,32 @@
+ #include <esp_err.h>
+ #include <esp_log.h>
+ #include <esp_matter.h>
++#include <string.h>
+ #include <esp_matter_ota.h>
+ #include <nvs_flash.h>
+ 
++#include <esp_ieee802154.h>
++#include <esp_openthread.h>
++#include <platform/ThreadStackManager.h>
++
++#include <app/clusters/temperature-measurement-server/TemperatureMeasurementCluster.h>
++#include <app/clusters/relative-humidity-measurement-server/RelativeHumidityMeasurementCluster.h>
++#include <clusters/TemperatureMeasurement/ClusterId.h>
++#include <clusters/RelativeHumidityMeasurement/ClusterId.h>
++
++// esp-matter v1.6.1 integration-layer setters (defined in
++// components/esp_matter/data_model_provider/clusters/*/integration.cpp,
++// linked from libesp_matter.a; signatures copied verbatim from there).
++namespace chip { namespace app { namespace Clusters {
++namespace TemperatureMeasurement {
++CHIP_ERROR SetMeasuredValue(EndpointId endpointId, DataModel::Nullable<int16_t> measuredValue);
++} // namespace TemperatureMeasurement
++namespace RelativeHumidityMeasurement {
++CHIP_ERROR SetMeasuredValue(EndpointId endpointId, DataModel::Nullable<uint16_t> measuredValue);
++} // namespace RelativeHumidityMeasurement
++} // namespace Clusters
++} // namespace app
++} // namespace chip
+ #include <app_openthread_config.h>
+ #include <app_reset.h>
+ #include <common_macros.h>
+@@ -45,6 +68,10 @@ static void temp_sensor_notification(uint16_t endpoint_id, float temp, void *use
+         attribute::get_val(attribute, &val);
+         val.val.i16 = static_cast<int16_t>(temp * 100);
+ 
++        if (chip::app::Clusters::TemperatureMeasurement::SetMeasuredValue(
++                endpoint_id, chip::app::DataModel::Nullable<int16_t>(val.val.i16)) == CHIP_NO_ERROR) {
++            return;
++        }
+         attribute::update(endpoint_id, TemperatureMeasurement::Id, TemperatureMeasurement::Attributes::MeasuredValue::Id, &val);
+     });
+ }
+@@ -64,6 +91,10 @@ static void humidity_sensor_notification(uint16_t endpoint_id, float humidity, v
+         attribute::get_val(attribute, &val);
+         val.val.u16 = static_cast<uint16_t>(humidity * 100);
+ 
++        if (chip::app::Clusters::RelativeHumidityMeasurement::SetMeasuredValue(
++                endpoint_id, chip::app::DataModel::Nullable<uint16_t>(val.val.u16)) == CHIP_NO_ERROR) {
++            return;
++        }
+         attribute::update(endpoint_id, RelativeHumidityMeasurement::Id, RelativeHumidityMeasurement::Attributes::MeasuredValue::Id, &val);
+     });
+ }
+@@ -153,10 +184,23 @@ static esp_err_t app_attribute_update_cb(attribute::callback_type_t type, uint16
+     return ESP_OK;
+ }
+ 
++
++static void nvs_stage(uint8_t stage, uint8_t detail)
++{
++    nvs_handle_t h;
++    if (nvs_open("m2diag", NVS_READWRITE, &h) == ESP_OK) {
++        nvs_set_u8(h, "stage", stage);
++        nvs_set_u8(h, "detail", detail);
++        nvs_commit(h);
++        nvs_close(h);
++    }
++}
++
+ extern "C" void app_main()
+ {
+     /* Initialize the ESP NVS layer */
+-    nvs_flash_init();
++    esp_err_t nvs_err = nvs_flash_init();
++    nvs_stage(1, (uint8_t)nvs_err);
+ 
+     /* Initialize push button on the dev-kit to reset the device */
+     esp_err_t err = factory_reset_button_register();
+@@ -191,23 +235,6 @@ extern "C" void app_main()
+     err = shtc3_sensor_init(&shtc3_config);
+     ABORT_APP_ON_FAILURE(err == ESP_OK, ESP_LOGE(TAG, "Failed to initialize temperature sensor driver"));
+ 
+-    // add the occupancy sensor
+-    occupancy_sensor::config_t occupancy_sensor_config;
+-    occupancy_sensor_config.occupancy_sensing.occupancy_sensor_type =
+-        chip::to_underlying(OccupancySensing::OccupancySensorTypeEnum::kPir);
+-    occupancy_sensor_config.occupancy_sensing.occupancy_sensor_type_bitmap =
+-        chip::to_underlying(OccupancySensing::OccupancySensorTypeBitmap::kPir);
+-
+-    endpoint_t * occupancy_sensor_ep = occupancy_sensor::create(node, &occupancy_sensor_config, ENDPOINT_FLAG_NONE, NULL);
+-    ABORT_APP_ON_FAILURE(occupancy_sensor_ep != nullptr, ESP_LOGE(TAG, "Failed to create occupancy_sensor endpoint"));
+-
+-    // initialize occupancy sensor driver (pir)
+-    static pir_sensor_config_t pir_config = {
+-        .cb = occupancy_sensor_notification,
+-        .endpoint_id = endpoint::get_id(occupancy_sensor_ep),
+-    };
+-    err = pir_sensor_init(&pir_config);
+-    ABORT_APP_ON_FAILURE(err == ESP_OK, ESP_LOGE(TAG, "Failed to initialize occupancy sensor driver"));
+ 
+ #if CHIP_DEVICE_CONFIG_ENABLE_THREAD
+     /* Set OpenThread platform config */
+@@ -219,7 +246,38 @@ extern "C" void app_main()
+     set_openthread_platform_config(&config);
+ #endif
+ 
++    nvs_stage(2, (uint8_t)err);
+     /* Matter start */
+     err = esp_matter::start(app_event_cb);
++    nvs_stage(3, (uint8_t)err);
+     ABORT_APP_ON_FAILURE(err == ESP_OK, ESP_LOGE(TAG, "Failed to start Matter, err:%d", err));
++
++#if CHIP_DEVICE_CONFIG_ENABLE_THREAD
++    /* Pre-provision the Thread operational dataset (placeholder: replace with the user's own Thread TLV)
++       cap 802.15.4 TX power to 10 dBm for supply safety;
++       type-74 Wake-up Channel TLV stripped: IDF 6.0.2 ot (2023-07-06) does not know it. */
++    static const uint8_t s_thread_dataset_tlvs[] = {
++        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++        0x00, 0x00, 0x00, 0x00,
++        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++    };
++    otOperationalDatasetTlvs dataset_tlv;
++    memset(&dataset_tlv, 0, sizeof(dataset_tlv));
++    memcpy(dataset_tlv.mTlvs, s_thread_dataset_tlvs, sizeof(s_thread_dataset_tlvs));
++    dataset_tlv.mLength = sizeof(s_thread_dataset_tlvs);
++    chip::DeviceLayer::ThreadStackMgr().LockThreadStack();
++    esp_err_t ot_err = esp_openthread_auto_start(&dataset_tlv);
++    esp_ieee802154_set_txpower(10);
++    chip::DeviceLayer::ThreadStackMgr().UnlockThreadStack();
++    nvs_stage(4, (uint8_t)ot_err);
++    ESP_LOGI(TAG, "Thread dataset auto_start: %s", esp_err_to_name(ot_err));
++#endif
++
+ }
+diff --git a/examples/sensors/main/drivers/shtc3.cpp b/examples/sensors/main/drivers/shtc3.cpp
+index 5280db4..1abb9ff 100644
+--- a/examples/sensors/main/drivers/shtc3.cpp
++++ b/examples/sensors/main/drivers/shtc3.cpp
+@@ -97,19 +97,13 @@ static float shtc3_get_humidity(uint16_t raw_humidity)
+ 
+ static esp_err_t shtc3_get_read_temp_and_humidity(float  &temp, float  &humidity)
+ {
+-    // foreach temperature and humidity: two bytes data, one byte for checksum
+-    uint8_t data[6] = {0};
+-
+-    esp_err_t err = shtc3_read(data, sizeof(data));
+-    if (err != ESP_OK) {
+-        return err;
+-    }
+-
+-    uint16_t raw_temp = (data[0] << 8) | data[1];
+-    uint16_t raw_humidity = (data[3] << 8) | data[4];
+-
+-    temp = shtc3_get_temp(raw_temp);
+-    humidity = shtc3_get_humidity(raw_humidity);
++    /* P0-B bring-up stub: this board has no SHTC3 hardware, emit fixed valid
++       values so HA creates non-null measurement entities.
++       22.00 C -> MeasuredValue 2200 (int16, x100 per Matter spec)
++       55.0 %  -> MeasuredValue 5500 (uint16, x100, max 10000 per Matter spec)
++       S1 replaces this stub with real BME680 reads. */
++    temp = 22.0f;
++    humidity = 55.0f;
+ 
+     return ESP_OK;
+ }
+@@ -166,7 +160,8 @@ esp_err_t shtc3_sensor_init(shtc3_sensor_config_t *config)
+         return err;
+     }
+ 
+-    err = esp_timer_start_periodic(s_ctx.timer, config->interval_ms * 1000);
++    /* P0-B bring-up: fixed 30 s notification period for the synthetic values */
++    err = esp_timer_start_periodic(s_ctx.timer, 120 * 1000 * 1000);
+     if (err != ESP_OK) {
+         ESP_LOGE(TAG, "esp_timer_start_periodic failed: %d", err);
+         return err;

@@ -1,0 +1,9 @@
+# Core tooling for the experiment contract and analysis.
+pyyaml
+numpy
+
+# Optional: plots for reports (tools/analyze.py draws the summary chart).
+matplotlib
+
+# Optional: serial meter drivers inside power-bench (power-bench has its own venv).
+# pyserial

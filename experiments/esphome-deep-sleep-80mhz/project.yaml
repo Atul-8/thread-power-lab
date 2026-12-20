@@ -1,0 +1,10 @@
+substitutions:
+  exp_name: esphome-deep-sleep-80mhz
+  ot_device_type: MTD
+  ot_poll: 120s
+  ot_output_power: 0
+
+packages:
+  tlv: !include tlv.yaml
+  base: !include base.yaml
+  sensor: !include sensor.generated.yaml

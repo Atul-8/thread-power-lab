@@ -1,0 +1,2 @@
+esphome
+ESPHome deep_sleep, no wake within the window (pure sleep floor)

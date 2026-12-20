@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>IoT Power CC 自研上位机</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --line: #21262d; --fg: #e6edf3; --dim: #8b949e;
+    --accent: #2f81f7; --volt: #ffd166; --curr: #4cc9f0; --ok: #3fb950; --bad: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 14px/1.5 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 20px;
+           border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .3px; }
+  .pill { padding: 2px 10px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); color: var(--dim); }
+  .pill.on { color: var(--ok); border-color: #2ea04366; background: #2ea0431a; }
+  .pill.off { color: var(--bad); border-color: #f8514966; background: #f851491a; }
+  .grow { flex: 1; }
+  button { background: #21262d; color: var(--fg); border: 1px solid var(--line); border-radius: 6px;
+           padding: 6px 14px; cursor: pointer; font-size: 13px; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: #1f6feb; border-color: #1f6feb; }
+  main { padding: 18px 20px 40px; max-width: 1500px; margin: 0 auto; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .card .k { color: var(--dim); font-size: 12px; letter-spacing: .4px; }
+  .card .v { font-size: 22px; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .card .v small { font-size: 13px; color: var(--dim); }
+  .chart { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+           padding: 10px 12px 6px; margin-bottom: 14px; }
+  .chart .head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .chart .head .title { font-weight: 600; }
+  .chart .head .val { color: var(--dim); font-variant-numeric: tabular-nums; }
+  canvas { width: 100%; height: 190px; display: block; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .seg { display: flex; gap: 4px; }
+  .seg button { padding: 3px 10px; font-size: 12px; }
+  .seg button.active { background: #1f6feb; border-color: #1f6feb; }
+  input[type=text] { background: #0d1117; color: var(--fg); border: 1px solid var(--line);
+                     border-radius: 6px; padding: 6px 10px; font-size: 13px; width: 260px; }
+  #banner { display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 8px;
+            background: #f851491a; border: 1px solid #f8514966; color: #ffb3ae; white-space: pre-wrap; }
+  footer { color: var(--dim); font-size: 12px; margin-top: 22px; line-height: 1.8; }
+  code { background: #21262d; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>IoT Power CC 上位机</h1>
+  <span id="conn" class="pill off">未连接</span>
+  <span id="devname" class="pill">1209:7301</span>
+  <span class="grow"></span>
+  <button id="btnConnect" class="primary">连接设备</button>
+  <button id="btnDisconnect" disabled>断开</button>
+</header>
+
+<main>
+  <div id="banner"></div>
+
+  <div class="cards">
+    <div class="card"><div class="k">电压</div><div class="v" id="sV">— <small>V</small></div></div>
+    <div class="card"><div class="k">电流</div><div class="v" id="sI">— <small>A</small></div></div>
+    <div class="card"><div class="k">功率</div><div class="v" id="sP">— <small>W</small></div></div>
+    <div class="card"><div class="k">峰值电流</div><div class="v" id="sIpk">— <small>A</small></div></div>
+    <div class="card"><div class="k">累计能量</div><div class="v" id="sE">— <small>Wh</small></div></div>
+    <div class="card"><div class="k">采样率 / 丢包</div><div class="v" id="sRate">—</div></div>
+  </div>
+
+  <div class="chart">
+    <div class="head">
+      <span class="title" style="color:var(--volt)">电压 V</span>
+      <span class="val" id="vScale"></span>
+      <span class="grow"></span>
+      <span class="seg" id="winSeg">
+        <button data-w="0.1">100 ms</button>
+        <button data-w="1" class="active">1 s</button>
+        <button data-w="5">5 s</button>
+        <button data-w="10">10 s</button>
+      </span>
+    </div>
+    <canvas id="cvVolt"></canvas>
+  </div>
+
+  <div class="chart">
+    <div class="head">
+      <span class="title" style="color:var(--curr)">电流 I</span>
+      <span class="val" id="iScale"></span>
+      <span class="grow"></span>
+      <span class="val" id="pkInfo"></span>
+    </div>
+    <canvas id="cvCurr"></canvas>
+  </div>
+
+  <div class="row" style="margin-top:6px">
+    <input type="text" id="recPath" value="out/record.csv" />
+    <button id="btnRecStart" disabled>开始录制 CSV</button>
+    <button id="btnRecStop" disabled>停止录制</button>
+    <span id="recInfo" class="pill">未录制</span>
+  </div>
+
+  <footer>
+    协议：采样帧 <code>AA 55 8C 0C 01 04</code> + 800×(<code>V u16LE</code>, <code>I u16LE</code>) + 包号 + <code>0A 0D</code>（3212 B）；
+    标定 <code>AA 55 40 00 04 04</code> + 8×float32；握手命令 <code>55 AA 40 04</code>。<br />
+    设备为 WinUSB 独占：官方客户端或任何 <code>iot-power-cc-monitor.exe</code> 在跑，本程序会收到“设备被占用”。
+  </footer>
+</main>
+
+<script>
+const CANVAS_MAX_POINTS = 1200;
+let ws = null, windowS = 1.0, connected = false;
+
+const $ = (id) => document.getElementById(id);
+
+function fmt(value, unit) {
+  if (value === undefined || value === null || Number.isNaN(value)) return '—';
+  const abs = Math.abs(value);
+  const table = [[1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
+  if (abs === 0) return `0 <small>${unit}</small>`;
+  for (const [scale, prefix] of table) {
+    if (abs >= scale) return `${(value / scale).toFixed(3)} <small>${prefix}${unit}</small>`;
+  }
+  return `${value.toExponential(2)} <small>${unit}</small>`;
+}
+
+function banner(text) {
+  const el = $('banner');
+  if (!text) { el.style.display = 'none'; el.textContent = ''; return; }
+  el.style.display = 'block';
+  el.textContent = text;
+}
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || data.error || res.statusText);
+  return data;
+}
+
+async function connect() {
+  $('btnConnect').disabled = true;
+  banner('');
+  try {
+    const data = await api('/api/connect');
+    connected = true;
+    $('conn').textContent = '已连接';
+    $('conn').className = 'pill on';
+    $('devname').textContent = (data.info && data.info.name) || 'IoT Power CC';
+    $('btnDisconnect').disabled = false;
+    $('btnRecStart').disabled = false;
+    openSocket();
+  } catch (err) {
+    banner(`连接失败：${err.message}\n\n提示：关闭官方客户端 / iot-power-cc-monitor 后重试；必要时拔插设备。`);
+    $('btnConnect').disabled = false;
+  }
+}
+
+async function disconnect() {
+  try { await api('/api/disconnect'); } catch (e) { /* ignore */ }
+  connected = false;
+  if (ws) { ws.close(); ws = null; }
+  $('conn').textContent = '未连接';
+  $('conn').className = 'pill off';
+  $('btnConnect').disabled = false;
+  $('btnDisconnect').disabled = true;
+  $('btnRecStart').disabled = true;
+  $('btnRecStop').disabled = true;
+  banner('');
+}
+
+function openSocket() {
+  if (ws) ws.close();
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws`);
+  ws.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (!msg.connected) return;
+    renderStats(msg.stats || {});
+    draw($('cvVolt'), msg, 'v', '#ffd166');
+    draw($('cvCurr'), msg, 'i', '#4cc9f0');
+  };
+  ws.onclose = () => { if (connected) setTimeout(openSocket, 800); };
+}
+
+function renderStats(s) {
+  $('sV').innerHTML = fmt(s.v_last, 'V');
+  $('sI').innerHTML = fmt(s.i_last, 'A');
+  $('sP').innerHTML = fmt(s.p_last, 'W');
+  $('sIpk').innerHTML = fmt(s.i_max, 'A');
+  $('sE').innerHTML = fmt((s.energy_mwh || 0) / 1000, 'Wh');
+  $('sRate').innerHTML = `${Math.round(s.sample_rate_hz || 0)} <small>Hz</small> / ${s.dropped_packets || 0}`;
+}
+
+function draw(canvas, msg, key, color) {
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = canvas.clientWidth, cssH = canvas.clientHeight;
+  if (canvas.width !== cssW * dpr || canvas.height !== cssH * dpr) {
+    canvas.width = cssW * dpr; canvas.height = cssH * dpr;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  const hi = msg[`${key}_hi`] || [];
+  const lo = msg[`${key}_lo`] || [];
+  const mid = msg[key] || [];
+  const n = mid.length;
+  if (!n) return;
+
+  let min = Math.min(...lo), max = Math.max(...hi);
+  if (!Number.isFinite(min) || !Number.isFinite(max)) { min = 0; max = 1; }
+  if (max === min) { max = min + Math.max(1e-6, Math.abs(min) * 0.1); }
+  const pad = (max - min) * 0.12;
+  min -= pad; max += pad;
+
+  const x = (idx) => (idx / Math.max(1, n - 1)) * (cssW - 8) + 4;
+  const y = (val) => cssH - ((val - min) / (max - min)) * (cssH - 18) - 9;
+
+  ctx.strokeStyle = '#21262d'; ctx.lineWidth = 1;
+  for (let g = 0; g <= 4; g++) {
+    const yy = 9 + (g / 4) * (cssH - 18);
+    ctx.beginPath(); ctx.moveTo(4, yy); ctx.lineTo(cssW - 4, yy); ctx.stroke();
+  }
+
+  ctx.beginPath();
+  for (let idx = 0; idx < n; idx++) ctx.lineTo(x(idx), y(hi[idx]));
+  for (let idx = n - 1; idx >= 0; idx--) ctx.lineTo(x(idx), y(lo[idx]));
+  ctx.closePath();
+  ctx.fillStyle = color + '22';
+  ctx.fill();
+
+  ctx.beginPath();
+  for (let idx = 0; idx < n; idx++) {
+    const px = x(idx), py = y(mid[idx]);
+    idx ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  }
+  ctx.strokeStyle = color; ctx.lineWidth = 1.4; ctx.stroke();
+
+  ctx.fillStyle = '#8b949e'; ctx.font = '11px ui-monospace, Consolas, monospace';
+  const spanText = (val) => {
+    const abs = Math.abs(val);
+    if (abs >= 1) return val.toFixed(2);
+    if (abs >= 1e-3) return (val * 1e3).toFixed(2) + 'm';
+    if (abs >= 1e-6) return (val * 1e6).toFixed(1) + 'µ';
+    return (val * 1e9).toFixed(0) + 'n';
+  };
+  ctx.fillText(spanText(max), 6, 20);
+  ctx.fillText(spanText(min), 6, cssH - 6);
+  ctx.fillText(`${windowS}s`, cssW - 40, cssH - 6);
+
+  const scaleEl = key === 'v' ? $('vScale') : $('iScale');
+  scaleEl.textContent = `${spanText(min)} … ${spanText(max)}`;
+}
+
+$('btnConnect').onclick = connect;
+$('btnDisconnect').onclick = disconnect;
+
+document.querySelectorAll('#winSeg button').forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll('#winSeg button').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    windowS = parseFloat(btn.dataset.w);
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ window_s: windowS, max_points: CANVAS_MAX_POINTS }));
+    }
+  };
+});
+
+$('btnRecStart').onclick = async () => {
+  try {
+    const data = await api('/api/record/start', { path: $('recPath').value, decimate: 10 });
+    $('btnRecStart').disabled = true;
+    $('btnRecStop').disabled = false;
+    $('recInfo').textContent = `录制中 → ${data.path}`;
+    $('recInfo').className = 'pill on';
+  } catch (err) {
+    banner(`录制启动失败：${err.message}`);
+  }
+};
+
+$('btnRecStop').onclick = async () => {
+  try {
+    const data = await api('/api/record/stop');
+    $('recInfo').textContent = `已停止，写入 ${data.rows} 行`;
+    $('recInfo').className = 'pill';
+    $('btnRecStart').disabled = false;
+    $('btnRecStop').disabled = true;
+  } catch (err) {
+    banner(`停止录制失败：${err.message}`);
+  }
+};
+
+// auto-connect when a device is present (single-user local tool)
+fetch('/api/devices').then((r) => r.json()).then((d) => {
+  if (!d.devices || !d.devices.length) {
+    banner('未发现设备：请把 IoT Power CC 的 PC 口接到电脑，并确认屏幕已亮。');
+    $('btnConnect').disabled = false;
+    return;
+  }
+  connect();
+}).catch(() => { $('btnConnect').disabled = false; });
+</script>
+</body>
+</html>

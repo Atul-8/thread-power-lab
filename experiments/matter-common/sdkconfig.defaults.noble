@@ -1,0 +1,8 @@
+# Low-power peripherals: drop everything BLE from the Matter build.
+# The Thread dataset is pre-provisioned in firmware (dataset TLV in app_main), so the device is on
+# the network at boot and commissioning can be network-only (DNS-SD/SRP over IP). With CHIPoBLE off
+# nothing needs the BT controller, so disable it as well -- this is the "turn off unused
+# peripherals" part of the low-power configuration.
+CONFIG_ENABLE_CHIPOBLE=n
+CONFIG_BT_ENABLED=n
+CONFIG_BT_NIMBLE_ENABLED=n

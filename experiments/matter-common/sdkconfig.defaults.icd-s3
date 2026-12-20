@@ -1,0 +1,4 @@
+# S3: same ICD server as S2 but with a 60 s slow poll (the "long poll" arm).
+CONFIG_ENABLE_ICD_SERVER=y
+CONFIG_ICD_SLOW_POLL_INTERVAL_MS=60000
+CONFIG_ICD_IDLE_MODE_INTERVAL_SEC=600

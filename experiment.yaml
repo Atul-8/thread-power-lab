@@ -1,0 +1,191 @@
+# 契约：所有实验必须满足这里的不可变量。改这里 = 改实验。
+# 4 个变体：th0 常开 / th2 睡眠 120 s / th4 深睡 / th6 纯深睡底噪；其余冗余变体 2026-12-14 砍掉。
+# 射频口径（用户强调，硬约束）：**全部链路只走 Thread / 802.15.4，禁用 BLE 与 Wi-Fi**——
+#   Matter 不用 BLE 配网（CONFIG_ENABLE_CHIPOBLE=n，网络预置 dataset 后走 DNS-SD/SRP over IP 配网，
+#   见 experiments/matter-common/sdkconfig.defaults.noble 注释）；
+#   ESPHome 走 openthread 组件（无 wifi/bluetooth 块）；firmware-thread 侧 CONFIG_BT_ENABLED=n。
+#   任何一格若出现 BLE 广播/Wi-Fi 活动（≈20 mA 空闲平台或 50 mA+ 广播特征），该格数据判无效。
+# 生成链（改完这三条必须都绿）：
+#   python tools/gen/gen_configs.py --check   # → embedded/firmware-thread/main/experiment_config.h
+#   python tools/gen/gen_esphome.py --check   # → embedded/firmware-esphome/common/sensor.generated.yaml
+#   python tools/check/check_parity.py        # 零漂移校验，期望 RESULT PASS（exit 0）
+schema: 2
+
+hardware:
+  dut: XIAO ESP32-C5 (rev v1.0)
+  rcp: XIAO MG24 (OTBR 射频前端)
+  distance_cm: 15          # 实测摆放，无遮挡；不得再用距离/天线解释失败
+  marker_gpio: 8           # XIAO D8：th4 唤醒开始拉高、上报完成拉低
+  sensor:
+    model: Grove BME680
+    bus: i2c
+    address: 0x76
+    sda: GPIO9
+    scl: GPIO10
+    freq_hz: 100000
+    # 人读摘要（顺序 T/H/P）；机器可读值在下方 sensor.* 块，check_parity 逐项比对，禁止两处不一致
+    config: "forced 8X/4X/4X (T/H/P), IIR 3X, heater 320C/150ms"
+
+# BME680 采集配置（生成输入）。必须与 hardware.sensor.config 一致：
+# tools/check/check_parity.py 解析那段字符串后逐项比对本块。
+sensor:
+  mode: forced
+  oversampling:
+    temperature: 8         # 8X
+    pressure: 4            # 4X
+    humidity: 4            # 4X
+  iir_filter: 3            # 3X
+  heater:
+    enabled: true
+    temperature_c: 320
+    duration_ms: 150
+  # 固件丢弃的前 N 个样本（N × timing.sample_s）。
+  # 与 timing.warmup_s 不是一回事：后者是仪表侧预热 60 s 墙面时间。
+  warmup_samples: 3
+
+# 供电口径：重采一律 USB 5 V + IoT Power CC 直采。
+# 换电池（BAT 3.8 V）供电必须单独开一批、单独命名，不得与本批混算。
+supply:
+  voltage_v: 5.0
+  entry: "USB 5V (IoT Power CC pass-through)"
+  usb_connected: true
+
+timing:
+  sample_s: 120
+  report_s: 120
+  warmup_s: 60             # 仪表侧预热（墙面时间），不参与固件样本数换算
+  window_s: 1800
+  # 每个格子只采一轮 30 min（1800 s）。两轮/间隔协议已废弃：主控裁定"只需要采集半小时"。
+  repeats: 1
+  gap_s: 0
+
+meter:
+  device: 合宙 IoT Power CC
+  raw_hz: 10000
+  archive_hz: 10
+  transport: usb
+
+app_layers:
+  - id: esphome
+    name: ESPHome over Thread
+    ha: HA ESPHome 集成（Native API）或 HA MQTT 集成
+  - id: matter
+    name: Matter over Thread
+    ha: HA Matter 集成 + Matter Server
+
+# 应用模式（描述性契约：check_parity 只要求字段非空，不参与数值生成）
+modes:
+  - id: esphome
+    stack: ESPHome openthread 组件（FTD / MTD + light sleep）
+    radio: 仅 802.15.4 / Thread；无 Wi-Fi、无 BLE（base.yaml 不含 wifi/bluetooth 块）
+    uplink: UDP JSON → OTBR 主机，经 HA ESPHome 集成读取
+    receiver: HA（ESPHome 集成，经 Thread Border Router）
+  - id: matter
+    stack: esp-matter + OpenThread（MTD + data poll）
+    radio: 仅 802.15.4 / Thread；CONFIG_ENABLE_CHIPOBLE=n、CONFIG_ENABLE_WIFI_STATION=n，配网不走 BLE
+    uplink: Matter 订阅 → HA Matter Server，经 OTBR
+    receiver: HA Matter Server
+
+stages:
+  - id: s1
+    name: no-sleep
+    desc: 不休眠，纯连接功耗基线
+  - id: s2
+    name: sleep-low-power
+    desc: 睡眠低功耗优化
+  - id: s3
+    name: static-ip-sleep
+    desc: 锁定 IP 后的低功耗睡眠
+
+matrix:
+  - th0
+  - th2
+  - th4
+  - th6
+
+# 入网参数：dataset TLVS 由下列字段编码（tools/gen/gen_configs.py），
+# dataset_tlvs_hex 非空时优先使用（以实际边境路由器导出为准）。
+# 以下网络参数为占位符，需用用户自己的 OTBR 导出的 Thread 网络参数填写。
+thread:
+  network_name: "<thread-network>"
+  channel: 15
+  pan_id: "<pan-id>"
+  extended_pan_id: "<extended-pan-id>"
+  master_key: "<thread-master-key>"
+  dataset_tlvs_hex: "<thread-dataset-tlv-hex>"
+  child_timeout_s: 0       # 0 = OT 默认 240 s（poll 120 s 的两倍，容一次漏 poll）
+
+# 每个实验目录结构：project.yaml + README.md + data/ + results/
+# 产物契约见 results/README.md：只落 `<exp>_<时间戳>_samples.csv`（≥100 Hz 网格 + 网络时间），
+# 汇总/矩阵由脚本算出并写回 results/README.md，不再产出 summary.csv / matrix.md / JSON。
+# collector_host = 跑 tools/capture/collector.py 的这台 PC 的 LAN IPv4（固件经 OTBR NAT64 合成 IPv6 上报）；
+# 该地址随 DHCP 变化，烧录前用 ipconfig 现查现填；功耗采集本身不需要它（仪表直采）。
+report:
+  collector_host: "<collector-lan-ip>"
+  collector_port: 5005
+  transport: udp_json
+  values:
+    - temperature
+    - humidity
+    - pressure
+    - gas_resistance
+  on_change: false
+  data: results/<exp>_<YYYYMMDD-HHMM>_samples.csv
+  matrix: results/README.md
+
+# 每个变体的功耗策略。只允许这些字段在 4 个 sdkconfig.defaults.thN 之间不同；
+# tools/check/check_parity.py 会拒绝任何其它差异，并逐项比对 app_main.c 的 EXP_* 宏。
+variants:
+  th0:
+    dir: th0-always-on
+    name: "th0-always-on"
+    role: ftd                 # FTD 常驻（router-capable, rx-on-when-idle）
+    rx_on_when_idle: true
+    poll_ms: 0
+    child_timeout_s: 0
+    pm_enable: false
+    light_sleep: false
+    deep_sleep: false
+    report_batch: 1
+    tx_power_dbm: null
+    console: none
+  th2:
+    dir: th2-light-sleep
+    name: "th2-light-sleep"
+    role: mtd                 # MTD poll 120 s（与上报同拍）+ 自动 light sleep
+    rx_on_when_idle: false
+    poll_ms: 120000
+    child_timeout_s: 0
+    pm_enable: true
+    light_sleep: true
+    deep_sleep: false
+    report_batch: 1
+    tx_power_dbm: null
+    console: none
+  th4:
+    dir: th4-deep-sleep
+    name: "th4-deep-sleep"
+    role: mtd                 # 官方 ot_sleepy_device/deep_sleep，120 s 周期
+    # poll 与 120 s 上报同拍；深睡唤醒窗口只有几秒，120 s 的 poll 实际不会在窗口内额外唤醒射频
+    rx_on_when_idle: false
+    poll_ms: 120000
+    child_timeout_s: 0
+    pm_enable: false
+    light_sleep: false
+    deep_sleep: true
+    report_batch: 1
+    tx_power_dbm: null
+    console: none
+  th6:
+    dir: th6-sleep-only
+    name: "th6-sleep-only"
+    role: none                # 纯深睡基准：不开 OpenThread、不读传感器
+    rx_on_when_idle: false
+    poll_ms: 0
+    child_timeout_s: 0
+    pm_enable: false
+    light_sleep: false
+    deep_sleep: true
+    report_batch: 0
+    tx_power_dbm: null
+    console: none

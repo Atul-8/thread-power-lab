@@ -1,0 +1,65 @@
+[
+ {
+  "experiment": "esphome-ds-160",
+  "format": "esphome",
+  "image": null,
+  "image_note": "app.bin not included; it embeds a Thread dataset — rebuild from source with your own dataset",
+  "flash_args": "flash_args",
+  "source": "source/",
+  "result": "../results/csv/esphome-ds-160.csv"
+ },
+ {
+  "experiment": "esphome-ds-80",
+  "format": "esphome",
+  "image": null,
+  "image_note": "app.bin not included; it embeds a Thread dataset — rebuild from source with your own dataset",
+  "flash_args": "flash_args",
+  "source": "source/",
+  "result": "../results/csv/esphome-ds-80.csv"
+ },
+ {
+  "experiment": "esphome-online",
+  "format": "esphome",
+  "image": null,
+  "image_note": "app.bin not included; it embeds a Thread dataset — rebuild from source with your own dataset",
+  "flash_args": "flash_args",
+  "source": "source/",
+  "result": "../results/csv/esphome-online.csv"
+ },
+ {
+  "experiment": "matter-ds-160",
+  "format": "matter",
+  "image": null,
+  "image_note": "sensors.bin not included; it embeds a Thread dataset — rebuild from source with your own dataset",
+  "flash_args": "flash_args",
+  "source": "source/",
+  "result": "../results/csv/matter-ds-160.csv"
+ },
+ {
+  "experiment": "matter-ds-80",
+  "format": "matter",
+  "image": null,
+  "image_note": "sensors.bin not included; it embeds a Thread dataset — rebuild from source with your own dataset",
+  "flash_args": "flash_args",
+  "source": "source/",
+  "result": "../results/csv/matter-ds-80.csv"
+ },
+ {
+  "experiment": "matter-online",
+  "format": "matter",
+  "image": null,
+  "image_note": "sensors.bin not included; it embeds a Thread dataset — rebuild from source with your own dataset",
+  "flash_args": "flash_args",
+  "source": "source/",
+  "result": "../results/csv/matter-online.csv"
+ },
+ {
+  "experiment": "pure-sleep",
+  "format": "esphome",
+  "image": null,
+  "image_note": "app.bin not included; it embeds a Thread dataset — rebuild from source with your own dataset",
+  "flash_args": "flash_args",
+  "source": "source/",
+  "result": "../results/csv/pure-sleep.csv"
+ }
+]

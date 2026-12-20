@@ -1,0 +1,93 @@
+{
+ "esphome-ds-160": {
+  "rows": 18044,
+  "span_s": 1803.5,
+  "peak_mA": 111.2,
+  "trough_mA": 0.156,
+  "active_avg_mA": 45.62,
+  "sleep_avg_mA": 0.258,
+  "active_share_pct": 2.2,
+  "cycle_avg_mA": 1.274,
+  "per_cycle_uAh": 42.5,
+  "cycles": 15.0,
+  "total_uAh": 0.6
+ },
+ "esphome-ds-80": {
+  "rows": 18045,
+  "span_s": 1803.6,
+  "peak_mA": 108.7,
+  "trough_mA": 0.156,
+  "active_avg_mA": 39.46,
+  "sleep_avg_mA": 0.254,
+  "active_share_pct": 2.0,
+  "cycle_avg_mA": 1.049,
+  "per_cycle_uAh": 35.0,
+  "cycles": 15.0,
+  "total_uAh": 0.5
+ },
+ "esphome-online": {
+  "rows": 17958,
+  "span_s": 1795.1,
+  "peak_mA": 157.6,
+  "trough_mA": 2.505,
+  "active_avg_mA": 46.15,
+  "sleep_avg_mA": 2.895,
+  "active_share_pct": 2.3,
+  "cycle_avg_mA": 3.905,
+  "per_cycle_uAh": 130.2,
+  "cycles": 15.0,
+  "total_uAh": 1.9
+ },
+ "matter-ds-160": {
+  "rows": 17866,
+  "span_s": 1785.9,
+  "peak_mA": 311.5,
+  "trough_mA": 0.156,
+  "active_avg_mA": 32.26,
+  "sleep_avg_mA": 0.162,
+  "active_share_pct": 6.2,
+  "cycle_avg_mA": 2.16,
+  "per_cycle_uAh": 72.0,
+  "cycles": 14.9,
+  "total_uAh": 1.1
+ },
+ "matter-ds-80": {
+  "rows": 17701,
+  "span_s": 1769.6,
+  "peak_mA": 337.1,
+  "trough_mA": 0.154,
+  "active_avg_mA": 28.74,
+  "sleep_avg_mA": 0.16,
+  "active_share_pct": 6.2,
+  "cycle_avg_mA": 1.932,
+  "per_cycle_uAh": 64.4,
+  "cycles": 14.7,
+  "total_uAh": 0.9
+ },
+ "matter-online": {
+  "rows": 18044,
+  "span_s": 1803.5,
+  "peak_mA": 136.8,
+  "trough_mA": 21.792,
+  "active_avg_mA": 23.77,
+  "sleep_avg_mA": null,
+  "active_share_pct": 100.0,
+  "cycle_avg_mA": 23.767,
+  "per_cycle_uAh": 792.2,
+  "cycles": 15.0,
+  "total_uAh": 11.9
+ },
+ "pure-sleep": {
+  "rows": 17755,
+  "span_s": 1774.9,
+  "peak_mA": 0.6,
+  "trough_mA": 0.154,
+  "active_avg_mA": null,
+  "sleep_avg_mA": 0.155,
+  "active_share_pct": 0.0,
+  "cycle_avg_mA": 0.155,
+  "per_cycle_uAh": 5.2,
+  "cycles": 14.8,
+  "total_uAh": 0.1
+ }
+}

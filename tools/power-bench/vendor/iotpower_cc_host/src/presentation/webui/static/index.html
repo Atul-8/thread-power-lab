@@ -1,0 +1,2699 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>IoT Power CC · 功耗工作台</title>
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==">
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --line:#21262d; --fg:#e6edf3; --dim:#8b949e;
+    --volt:#ffd166; --curr:#4cc9f0; --energy:#7ee787; --primary:#2f81f7; --fill:#1f6feb;
+    --danger:#f85149; --warn:#d29922; --ok:#3fb950;
+    --mono: ui-monospace, Consolas, "Cascadia Mono", "Courier New", monospace;
+    --sans: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    --r-card:10px; --r-btn:8px;
+  }
+  *{box-sizing:border-box}
+  html,body{min-height:100%}
+  body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.55 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  button,input,select{font:inherit;color:inherit}
+  code{font-family:var(--mono);font-size:.94em;color:#9ecbff;background:#0d1117;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+  .mono,.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .spacer{flex:1 1 auto;min-width:0}
+  .muted{color:var(--dim);font-size:11.5px}
+  [hidden]{display:none !important}
+
+  /* ---------------------------------------------------------------- topbar */
+  .topbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:9px 16px;
+          padding:9px 22px;background:rgba(13,17,23,.94);border-bottom:1px solid var(--line);
+          backdrop-filter:blur(8px)}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-mark{width:30px;height:30px;flex:none;border-radius:8px;display:grid;place-items:center;
+              border:1px solid rgba(47,129,247,.45);
+              background:linear-gradient(145deg,rgba(31,111,235,.35),rgba(126,231,135,.12));
+              font:600 11px var(--mono);color:#9ecbff;letter-spacing:.6px}
+  .brand h1{margin:0;font-size:14.5px;font-weight:600;letter-spacing:.2px;white-space:nowrap}
+  .brand .sub{font-size:11px;color:var(--dim);margin-top:-3px;white-space:nowrap}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+        border:1px solid var(--line);background:#0d1117;font-size:12px;color:var(--dim);white-space:nowrap}
+  .pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+  .pill.on{color:var(--ok);border-color:rgba(63,185,80,.42);background:rgba(63,185,80,.1)}
+  .pill.on .dot{animation:beat 2.2s ease-in-out infinite}
+  .pill.busy{color:var(--warn);border-color:rgba(210,153,34,.45);background:rgba(210,153,34,.1)}
+  .pill.off{color:var(--danger);border-color:rgba(248,81,73,.42);background:rgba(248,81,73,.1)}
+  .pill.demo{color:#9ecbff;border-color:rgba(47,129,247,.45);background:rgba(47,129,247,.12)}
+  @keyframes beat{0%,100%{opacity:1}50%{opacity:.3}}
+  .session-chip{display:flex;align-items:baseline;gap:8px;min-width:0;padding-left:14px;border-left:1px solid var(--line)}
+  .session-chip .label{font-size:11px;color:var(--dim);white-space:nowrap}
+  .session-chip strong{font-weight:600;font-size:13px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .session-chip code{font-size:10.5px;color:var(--dim);border:0;background:none;padding:0;white-space:nowrap}
+  .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+  /* --------------------------------------------------------------- buttons */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;
+       border-radius:var(--r-btn);border:1px solid var(--line);background:#21262d;color:var(--fg);
+       font-size:12.5px;line-height:1.35;cursor:pointer;white-space:nowrap;
+       transition:border-color .15s,background .15s,color .15s}
+  .btn:hover:not(:disabled){background:#262c36;border-color:#3d444d}
+  .btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  .btn:disabled{opacity:.42;cursor:not-allowed}
+  .btn.primary{background:var(--fill);border-color:var(--fill);color:#fff}
+  .btn.primary:hover:not(:disabled){background:#2f81f7;border-color:#2f81f7}
+  .btn.ghost{background:transparent}
+  .btn.ghost:hover:not(:disabled){background:#21262d}
+  .btn.small{padding:4px 9px;font-size:11.5px;border-radius:6px}
+  .btn.danger{border-color:rgba(248,81,73,.5);color:#ffb3ae}
+  select.btn{background:#21262d;color:var(--fg);max-width:250px;text-overflow:ellipsis}
+  select.btn:hover:not(:disabled){border-color:#3d444d}
+  select.btn option{background:#161b22;color:var(--fg)}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-btn);overflow:hidden;background:#0d1117}
+  .seg button{border:0;background:transparent;color:var(--dim);padding:4px 9px;font-size:11.5px;cursor:pointer}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button:hover{color:var(--fg)}
+  .seg button.active{background:rgba(47,129,247,.16);color:#9ecbff}
+  .seg button:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+  .check{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--dim);cursor:pointer;user-select:none}
+  .check input{accent-color:var(--fill);width:13px;height:13px;margin:0}
+  .check input:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
+  /* ------------------------------------------------------------------ main */
+  main{max-width:1480px;margin:0 auto;padding:12px 22px 26px;display:flex;flex-direction:column;gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:12px 14px;min-width:0}
+  .card-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:9px}
+  .card-head h2{margin:0;font-size:14px;font-weight:600;letter-spacing:.2px}
+  .card-head .muted{color:var(--dim);font-size:11.5px}
+  .foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--dim);font-size:11px;padding:0 4px;line-height:1.7}
+
+  /* --------------------------------------------------------------- banners */
+  #alertbar{display:none;align-items:flex-start;gap:9px;padding:9px 12px;border-radius:var(--r-btn);
+            border:1px solid rgba(248,81,73,.45);background:rgba(248,81,73,.09);color:#ffb3ae;font-size:12.5px}
+  #alertbar.show{display:flex}
+  #alertbar.warn{border-color:rgba(210,153,34,.5);background:rgba(210,153,34,.09);color:#e3b341}
+  .alert-icon{font-size:14px;line-height:1.3;flex:none}
+  .alert-list{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+  .alert-line{overflow-wrap:anywhere}
+  .alert-close{background:transparent;border:0;color:inherit;cursor:pointer;opacity:.72;
+               padding:0 2px;font-size:16px;line-height:1;flex:none}
+  .alert-close:hover{opacity:1}
+  .alert-close:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+  #demoBar{display:none;align-items:flex-start;gap:9px;padding:9px 12px;border-radius:var(--r-btn);
+           border:1px solid rgba(47,129,247,.42);background:rgba(47,129,247,.1);color:#9ecbff;font-size:12.5px}
+  #demoBar.show{display:flex}
+  #demoBar code{color:#c9e3ff;background:rgba(13,17,23,.5);border-color:rgba(47,129,247,.3)}
+
+  /* ------------------------------------------------------------------ kpis */
+  .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:9px 13px;min-width:0}
+  .kpi .k{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:11.5px;white-space:nowrap}
+  .kpi .swatch{width:7px;height:7px;border-radius:2px;flex:none}
+  .kpi .v{display:flex;align-items:baseline;gap:5px;margin-top:4px;font-family:var(--mono);
+          font-variant-numeric:tabular-nums;font-size:21px;line-height:1.15;letter-spacing:-.3px;white-space:nowrap}
+  .kpi .v .unit{font-size:11.5px;color:var(--dim);letter-spacing:0}
+  .kpi .sub{margin-top:3px;color:var(--dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kpi.energy .v{color:var(--energy)}
+  .kpi.volt .v{color:var(--volt)}
+  .kpi.curr .v{color:var(--curr)}
+  .kpi[data-stale="1"] .v{opacity:.5}
+  .kpi[data-stale="1"] .sub{color:var(--warn)}
+
+  /* ------------------------------------------------------------------ wave */
+  .wave canvas{display:block;width:100%;height:248px}
+  .canvas-wrap{position:relative;width:100%;min-width:0}
+  .canvas-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+                  font:11.5px var(--mono);color:var(--dim);pointer-events:none;opacity:0;transition:opacity .2s;
+                  background:linear-gradient(180deg,rgba(13,17,23,0),rgba(13,17,23,.45))}
+  .canvas-overlay.show{opacity:1}
+  .legend-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-top:8px;
+              border-top:1px solid var(--line);margin-top:6px;font-size:11.5px;color:var(--dim)}
+  .legend-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .legend-swatch{width:9px;height:9px;border-radius:3px;flex:none}
+  .legend-val{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--fg);font-size:11.5px}
+  .legend-sub{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+  /* -------------------------------------------------------------- analysis */
+  .analysis-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .chart-card{background:#0f141b;border:1px solid var(--line);border-radius:8px;padding:9px 10px 7px;
+              min-width:0;display:flex;flex-direction:column;gap:5px}
+  .chart-head{display:flex;align-items:center;gap:7px;min-width:0}
+  .chart-head h3{margin:0;font-size:12.5px;font-weight:600;white-space:nowrap}
+  .chart-sub{font-size:11px;color:var(--dim);white-space:nowrap}
+  .chart-head .btn{margin-left:auto}
+  .chip{font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:999px;
+        padding:1px 7px;white-space:nowrap;background:#0d1117}
+  .chip.ok{color:var(--energy);border-color:rgba(126,231,135,.3)}
+  .chip.warn{color:var(--warn);border-color:rgba(210,153,34,.4)}
+  .chart-card canvas{display:block;width:100%;height:168px}
+  .chart-foot{margin:0;color:var(--dim);font-size:11px;line-height:1.45;min-height:16px}
+  .pie-legend{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--dim);min-height:16px}
+  .pie-legend .row{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pie-legend b{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--fg);font-weight:500}
+  .analysis-details{margin-top:10px;border-top:1px solid var(--line);padding-top:7px}
+  .analysis-details summary{cursor:pointer;color:var(--dim);font-size:11.5px}
+  .analysis-details summary:hover{color:var(--fg)}
+  .analysis-details pre{margin:8px 0 0;background:#0d1117;border:1px solid var(--line);border-radius:8px;
+                        padding:10px 12px;font:11.5px/1.6 var(--mono);color:#c9d1d9;white-space:pre-wrap;
+                        max-height:260px;overflow:auto}
+
+  /* -------------------------------------------------------------- sessions */
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}
+  thead th{background:#12171f;color:var(--dim);font-weight:500;text-align:left;padding:7px 10px;
+           border-bottom:1px solid var(--line);font-size:11px;letter-spacing:.2px;white-space:nowrap}
+  tbody td{padding:6px 10px;border-bottom:1px solid #1a2029;vertical-align:middle;
+           white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr[data-run]{cursor:pointer}
+  tbody tr[data-run]:hover{background:#1b212b}
+  tbody tr.is-pick{background:rgba(47,129,247,.09)}
+  thead th.c-pick,thead th.c-ab{width:52px}
+  thead th.c-run{width:156px}
+  thead th.c-start{width:122px}
+  thead th.c-dur{width:100px}
+  thead th.c-energy{width:104px}
+  thead th.c-rows{width:90px}
+  thead th.c-reason{width:106px}
+  thead th.c-ops{width:132px}
+  td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .run-id{font-family:var(--mono);font-size:10.5px;color:#9ecbff}
+  .reason{display:inline-block;font-size:10.5px;line-height:1.5;border-radius:999px;padding:0 7px;
+          border:1px solid var(--line);color:var(--dim);max-width:100%;vertical-align:2px}
+  .reason.ok{color:var(--energy);border-color:rgba(126,231,135,.3);background:rgba(126,231,135,.07)}
+  .reason.bad{color:var(--danger);border-color:rgba(248,81,73,.4);background:rgba(248,81,73,.08)}
+  .reason.warn{color:var(--warn);border-color:rgba(210,153,34,.35);background:rgba(210,153,34,.08)}
+  .reason.run{color:#9ecbff;border-color:rgba(47,129,247,.4);background:rgba(47,129,247,.1)}
+  td.c-pick,th.c-pick,td.c-ab,th.c-ab{text-align:center;padding-left:6px;padding-right:6px}
+  .pick{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+  .pick input,.cmp input{accent-color:var(--fill);width:14px;height:14px;margin:0;cursor:pointer}
+  .empty-cell{color:var(--dim);text-align:center;padding:24px 14px !important;white-space:normal !important;line-height:1.8}
+  .empty-cell b{color:var(--fg);font-weight:600}
+  .ops{display:flex;gap:4px;justify-content:flex-end}
+
+  /* --------------------------------------------------------------- compare */
+  #comparePanel{display:none;margin-top:12px;border-top:1px dashed var(--line);padding-top:11px}
+  #comparePanel.show{display:block}
+  .compare-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .compare-head h3{margin:0;font-size:13px;font-weight:600}
+  .compare-head .muted{font-size:11px}
+  .compare-table{font-size:12px}
+  .compare-table thead th{padding:6px 10px}
+  .compare-table tbody td{padding:6px 10px;white-space:normal}
+  .verdict{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;border-radius:999px;
+           padding:0 8px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+  .verdict.better{color:var(--energy);border-color:rgba(126,231,135,.35);background:rgba(126,231,135,.09)}
+  .verdict.worse{color:var(--danger);border-color:rgba(248,81,73,.4);background:rgba(248,81,73,.09)}
+  .verdict.na{color:var(--dim);background:#12171f}
+  .compare-text{margin:10px 0 0;background:#0d1117;border:1px solid var(--line);border-radius:8px;
+                padding:10px 12px;font:11.5px/1.6 var(--mono);color:var(--dim);max-height:240px;
+                overflow:auto;white-space:pre-wrap}
+  .compare-note{margin:8px 0 0;color:var(--dim);font-size:11px;line-height:1.6}
+
+  /* ----------------------------------------------------------------- modal */
+  #modalRoot{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;
+             background:rgba(3,6,10,.7);padding:20px}
+  #modalRoot.show{display:flex}
+  .modal{width:min(430px,100%);background:var(--card);border:1px solid #2b333d;border-radius:12px;
+         padding:16px 18px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+  .modal h3{margin:0 0 3px;font-size:14px}
+  .modal p.desc{margin:0 0 12px;color:var(--dim);font-size:12px;line-height:1.6}
+  .field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+  .field label{font-size:11.5px;color:var(--dim)}
+  .field input{background:#0d1117;border:1px solid var(--line);border-radius:var(--r-btn);
+               padding:8px 10px;font-size:13px;color:var(--fg);width:100%}
+  .field input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 2px rgba(47,129,247,.25)}
+  .field .hint{font-size:10.5px;color:var(--dim)}
+  .modal-error{display:none;color:#ffb3ae;font-size:11.5px;margin:0 0 8px}
+  .modal-error.show{display:block}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+
+  /* ----------------------------------------------------------------- toast */
+  #toastBox{position:fixed;right:20px;bottom:18px;z-index:90;display:flex;flex-direction:column;gap:8px;
+            max-width:min(440px,calc(100vw - 40px));pointer-events:none}
+  .toast{display:flex;align-items:flex-start;gap:8px;background:#161b22;border:1px solid #2b333d;
+         border-radius:9px;padding:9px 12px;font-size:12px;color:var(--fg);
+         box-shadow:0 12px 34px rgba(0,0,0,.5);overflow-wrap:anywhere}
+  .toast .dot{width:7px;height:7px;border-radius:50%;margin-top:5px;flex:none;background:var(--energy)}
+  .toast.err .dot{background:var(--danger)}
+  .toast.warn .dot{background:var(--warn)}
+  .noscript{margin:16px;padding:12px 14px;border:1px solid rgba(248,81,73,.4);background:rgba(248,81,73,.08);color:#ffb3ae}
+
+  /* ------------------------------------------------------------ responsive */
+  @media (max-width:1220px){
+    .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .analysis-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:1080px){
+    .session-chip .label,.session-chip code{display:none}
+    .brand .sub{display:none}
+    thead th.c-start,tbody td.c-start,thead th.c-rows,tbody td.c-rows{display:none}
+  }
+  @media (max-width:860px){
+    .topbar{padding:9px 14px}
+    main{padding:11px 14px 24px}
+    .wave canvas{height:214px}
+    .actions{width:100%}
+    .actions .btn{flex:1 1 auto}
+    .session-chip{padding-left:0;border-left:0}
+  }
+  @media (max-width:720px){
+    .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .analysis-grid{grid-template-columns:minmax(0,1fr)}
+    .kpi .v{font-size:19px}
+    thead th.c-reason,tbody td.c-reason{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important}
+  }
+</style>
+</head>
+<body>
+<noscript><div class="noscript">需要启用 JavaScript 才能显示实时波形与分析图表。</div></noscript>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">CC</span>
+    <div>
+      <h1>IoT Power CC · 功耗工作台</h1>
+      <div class="sub">10 kHz 全速采集 · 每秒平均落盘 · 离线单文件</div>
+    </div>
+  </div>
+  <span id="connPill" class="pill busy"><i class="dot" aria-hidden="true"></i><span id="connText">连接中…</span></span>
+  <div class="session-chip" title="当前会话">
+    <span class="label">会话</span>
+    <strong id="runName">无活动会话</strong>
+    <code id="runId"></code>
+  </div>
+  <div class="spacer"></div>
+  <div class="actions">
+    <button id="btnStart" class="btn primary" type="button" title="开始一次新的测量会话">开始采集</button>
+    <button id="btnStop" class="btn" type="button" disabled title="结束当前会话并保存">结束采集</button>
+    <button id="btnRename" class="btn" type="button" disabled title="修改会话显示名称（run_id 不变）">重命名</button>
+    <button id="btnExport" class="btn" type="button" disabled title="导出报告 zip">导出报告</button>
+  </div>
+</header>
+
+<main>
+  <div id="demoBar" role="status">
+    <span aria-hidden="true">◈</span>
+    <div>示例数据 · 离线预览：图表与会话均为内置演示数据（<code>?demo=1</code>），不代表真实测量；接入后端后自动改用 <code>/api/*</code> 与 <code>/ws</code>。</div>
+  </div>
+
+  <div id="alertbar" role="alert" aria-live="polite">
+    <span class="alert-icon" aria-hidden="true">⚠</span>
+    <div class="alert-list" id="alertList"></div>
+    <button class="alert-close" id="alertClose" type="button" aria-label="关闭告警条" title="关闭告警条">×</button>
+  </div>
+
+  <section class="kpis" aria-label="关键指标">
+    <div class="kpi energy" id="kpiEnergy">
+      <div class="k"><span class="swatch" style="background:var(--energy)"></span>累计电量</div>
+      <div class="v"><span id="kpiEnergyV">—</span><span class="unit" id="kpiEnergyU">Wh</span></div>
+      <div class="sub" id="kpiEnergyS">等待数据</div>
+    </div>
+    <div class="kpi" id="kpiElapsed">
+      <div class="k">运行时长</div>
+      <div class="v"><span id="kpiElapsedV">—</span><span class="unit" id="kpiElapsedU"></span></div>
+      <div class="sub" id="kpiElapsedS">—</div>
+    </div>
+    <div class="kpi" id="kpiPower">
+      <div class="k">平均功率</div>
+      <div class="v"><span id="kpiPowerV">—</span><span class="unit" id="kpiPowerU">W</span></div>
+      <div class="sub" id="kpiPowerS">—</div>
+    </div>
+    <div class="kpi volt" id="kpiVolt">
+      <div class="k"><span class="swatch" style="background:var(--volt)"></span>当前电压</div>
+      <div class="v"><span id="kpiVoltV">—</span><span class="unit" id="kpiVoltU">V</span></div>
+      <div class="sub" id="kpiVoltS">—</div>
+    </div>
+    <div class="kpi curr" id="kpiCurr">
+      <div class="k"><span class="swatch" style="background:var(--curr)"></span>当前电流</div>
+      <div class="v"><span id="kpiCurrV">—</span><span class="unit" id="kpiCurrU">A</span></div>
+      <div class="sub" id="kpiCurrS">—</div>
+    </div>
+    <div class="kpi" id="kpiRate">
+      <div class="k">采样率 / 健康度</div>
+      <div class="v"><span id="kpiRateV">—</span><span class="unit" id="kpiRateU">kHz</span></div>
+      <div class="sub" id="kpiRateS">—</div>
+    </div>
+  </section>
+
+  <section class="card wave" aria-label="实时波形">
+    <div class="card-head">
+      <h2>实时波形</h2>
+      <span class="muted" id="waveMeta">双 Y 轴 · min/max 包络保峰</span>
+      <div class="spacer"></div>
+      <div class="seg" id="winSeg" role="group" aria-label="时间窗">
+        <button type="button" data-w="0.02">20 ms</button>
+        <button type="button" data-w="0.05">50 ms</button>
+        <button type="button" data-w="0.1" class="active">100 ms</button>
+        <button type="button" data-w="1">1 s</button>
+        <button type="button" data-w="5">5 s</button>
+        <button type="button" data-w="10">10 s</button>
+      </div>
+      <label class="check"><input type="checkbox" id="chV" checked>电压</label>
+      <label class="check"><input type="checkbox" id="chI" checked>电流</label>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="cvWave" role="img" aria-label="实时电压与电流波形，双 Y 轴，带 min/max 包络"></canvas>
+      <div class="canvas-overlay" id="waveNote"></div>
+    </div>
+    <div class="legend-row">
+      <span class="legend-item" id="legV"><i class="legend-swatch" style="background:var(--volt)"></i>电压 <b class="legend-val" id="legVVal">—</b><span class="legend-sub" id="legVSub"></span></span>
+      <span class="legend-item" id="legI"><i class="legend-swatch" style="background:var(--curr)"></i>电流 <b class="legend-val" id="legIVal">—</b><span class="legend-sub" id="legISub"></span></span>
+      <span class="spacer"></span>
+      <span>左轴电压 V · 右轴电流 A · 填充带为 min/max 包络（不丢尖峰）</span>
+    </div>
+  </section>
+
+  <section class="card" aria-label="会话分析">
+    <div class="card-head">
+      <h2>分析</h2>
+      <span class="muted" id="analysisMeta">等待会话</span>
+      <div class="spacer"></div>
+      <span class="chip" id="analysisChips" hidden></span>
+      <select id="analysisSelect" class="btn small" aria-label="选择要分析的会话" title="选择要分析的会话" disabled>
+        <option value="">暂无会话</option>
+      </select>
+      <button id="btnAnalysisRefresh" class="btn small ghost" type="button" disabled title="重新读取该会话的秒级日志并分析">刷新分析</button>
+    </div>
+    <div class="analysis-grid">
+      <article class="chart-card" aria-label="每秒能量柱状图">
+        <div class="chart-head">
+          <h3>每秒能量</h3>
+          <span class="chart-sub">柱 · 带均值线</span>
+          <div class="spacer"></div>
+          <span class="chip" id="barsChip" hidden></span>
+        </div>
+        <canvas id="cvBars" role="img" aria-label="每秒能量柱状图，虚线为均值"></canvas>
+        <p class="chart-foot" id="barsFoot">等待分析数据</p>
+      </article>
+
+      <article class="chart-card" aria-label="工作与待机电量占比饼图">
+        <div class="chart-head">
+          <h3>工作 / 待机电量</h3>
+          <span class="chart-sub">饼图 · 占比</span>
+          <div class="spacer"></div>
+          <span class="chip" id="pieChip" hidden></span>
+        </div>
+        <canvas id="cvPie" role="img" aria-label="工作与待机电量占比环形图"></canvas>
+        <div class="pie-legend" id="pieLegend">等待分析数据</div>
+      </article>
+
+      <article class="chart-card" aria-label="电流分布直方图">
+        <div class="chart-head">
+          <h3>电流分布</h3>
+          <span class="chart-sub">直方图</span>
+          <div class="spacer"></div>
+          <button class="btn small ghost" id="btnLog" type="button" aria-pressed="false" title="切换纵轴对数刻度">对数轴</button>
+        </div>
+        <canvas id="cvHist" role="img" aria-label="电流分布直方图，可切换对数纵轴"></canvas>
+        <p class="chart-foot" id="histFoot">等待分析数据</p>
+      </article>
+
+      <article class="chart-card" aria-label="累计电量增长曲线">
+        <div class="chart-head">
+          <h3>累计电量</h3>
+          <span class="chart-sub">增长曲线</span>
+          <div class="spacer"></div>
+          <span class="chip" id="cumChip" hidden></span>
+        </div>
+        <canvas id="cvCum" role="img" aria-label="累计电量增长曲线"></canvas>
+        <p class="chart-foot" id="cumFoot">等待分析数据</p>
+      </article>
+    </div>
+    <details class="analysis-details" id="analysisTextWrap" hidden>
+      <summary>查看后端分析原文</summary>
+      <pre id="analysisText"></pre>
+    </details>
+  </section>
+
+  <section class="card" aria-label="会话库">
+    <div class="card-head">
+      <h2>会话库</h2>
+      <span class="muted" id="libMeta">—</span>
+      <div class="spacer"></div>
+      <button id="btnRefresh" class="btn small ghost" type="button" title="重新读取 out/sessions/">刷新列表</button>
+      <button id="btnCompare" class="btn small primary" type="button" disabled title="勾选两个会话后对比">对比 A/B</button>
+    </div>
+    <div class="table-wrap">
+      <table id="sessionsTable" aria-label="历史会话">
+        <thead>
+          <tr>
+            <th class="c-pick" scope="col" title="单选：显示该会话的分析">分析</th>
+            <th class="c-ab" scope="col" title="勾选两个会话做对比">对比</th>
+            <th class="c-run" scope="col">会话</th>
+            <th scope="col">名称</th>
+            <th class="c-start" scope="col">开始</th>
+            <th class="c-dur num" scope="col">时长</th>
+            <th class="c-energy num" scope="col">电量</th>
+            <th class="c-rows num" scope="col">行数</th>
+            <th class="c-reason" scope="col">结束</th>
+            <th class="c-ops" scope="col">操作</th>
+          </tr>
+        </thead>
+        <tbody id="sessionsBody">
+          <tr><td colspan="10" class="empty-cell">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="compare-note" id="libNote">点击任意行 = 单选显示分析；勾选两行 = 做 A/B 对比（A 为基准）。</p>
+
+    <div id="comparePanel">
+      <div class="compare-head">
+        <h3 id="compareTitle">对比结果</h3>
+        <span class="muted" id="compareHint"></span>
+      </div>
+      <p class="compare-note" id="compareSummary" hidden></p>
+      <div class="table-wrap">
+        <table id="compareTable" class="compare-table" aria-label="会话对比指标">
+          <thead>
+            <tr>
+              <th scope="col" style="width:38%">指标</th>
+              <th class="num" scope="col">A</th>
+              <th class="num" scope="col">B</th>
+              <th class="num" scope="col">差值</th>
+              <th scope="col" style="width:110px">判定</th>
+            </tr>
+          </thead>
+          <tbody id="compareBody"></tbody>
+        </table>
+      </div>
+      <pre class="compare-text" id="compareText"></pre>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>数据来源：<code>/api/status</code> · <code>/api/analysis</code> · <code>/ws</code>（10 Hz 包络 + 1 Hz 状态）</span>
+  <span>单文件 · 无任何外部资源 · 可离线打开（接口不可达时给出明确空态）</span>
+</footer>
+
+<div id="modalRoot" aria-hidden="true"></div>
+<div id="toastBox" aria-live="polite"></div>
+
+<script>
+'use strict';
+
+/* ============================================================== constants */
+const TOK = {
+  bg:'#0d1117', card:'#161b22', line:'#21262d', fg:'#e6edf3', dim:'#8b949e',
+  volt:'#ffd166', curr:'#4cc9f0', energy:'#7ee787', primary:'#2f81f7', fill:'#1f6feb',
+  danger:'#f85149', warn:'#d29922', ok:'#3fb950'
+};
+const FONT = 'ui-monospace, Consolas, "Cascadia Mono", monospace';
+const SANS = '"Segoe UI", "Microsoft YaHei", system-ui, sans-serif';
+const WINDOWS = [0.1, 1, 5, 10];
+
+const $ = (id) => document.getElementById(id);
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const pad2 = (n) => String(n).padStart(2, '0');
+
+const params = new URLSearchParams(location.search);
+const BOOT_AT = Date.now();
+const state = {
+  demo: params.has('demo') || params.has('preview'),
+  bootPending: true,
+  statusLoaded: false,
+  connected: false,
+  running: false,
+  run: null,
+  stats: {},
+  serverAlerts: [],
+  sessions: [],
+  pick: null,
+  analysis: null,
+  analysisLoading: false,
+  analysisError: '',
+  analysisToken: 0,
+  compare: null,
+  compareLoading: false,
+  compareError: '',
+  compareIds: [],
+  logHist: false,
+  windowS: 0.1,
+  showV: true,
+  showI: true,
+  wave: null,
+  waveMeta: null,
+  lastWaveAt: 0,
+  lastStatusAt: 0,
+  stale: false,
+  errors: {},
+  fatal: '',
+  dismissSig: '',
+  busy: false,
+  wsOpen: false,
+  demoTimer: null
+};
+
+/* ================================================================ helpers */
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function apiError(path, status, detail) {
+  const err = new Error(detail || ('HTTP ' + status));
+  err.path = path;
+  err.status = status;
+  return err;
+}
+
+async function api(path, opts) {
+  const options = Object.assign({ method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } }, opts || {});
+  if (options.body !== undefined && typeof options.body !== 'string') {
+    options.headers = Object.assign({}, options.headers, { 'Content-Type': 'application/json' });
+    options.body = JSON.stringify(options.body);
+  }
+  let res;
+  try {
+    res = await fetch(path, options);
+  } catch (e) {
+    throw apiError(path, 0, '网络错误：无法连接到服务');
+  }
+  let text = '';
+  try { text = await res.text(); } catch (e) { text = ''; }
+  let data = null;
+  if (text) { try { data = JSON.parse(text); } catch (e) { data = null; } }
+  if (!res.ok) {
+    const parsed = data && (data.detail || data.error || data.message);
+    let detail = parsed;
+    if (!detail) {
+      if (text && !/^\s*</.test(text)) detail = text.slice(0, 160);
+      else detail = 'HTTP ' + res.status + (res.statusText ? ' ' + res.statusText : '') + '（响应不是 JSON）';
+    }
+    throw apiError(path, res.status, detail);
+  }
+  if (data === null) throw apiError(path, res.status, '响应不是合法 JSON');
+  return data;
+}
+
+function hintFor(err) {
+  switch (err && err.status) {
+    case 0: return '后端可能未启动：确认 127.0.0.1:8767 在监听';
+    case 400: return '请求被拒绝，请检查参数或当前状态';
+    case 404: return '接口不存在（后端未提供该路由），或目标会话还没有数据';
+    case 409: return '设备未连接或被其它进程占用';
+    default: return '稍后重试；若持续出现请查看后端日志';
+  }
+}
+
+/* ================================================================ format */
+function fmtDateTime(v) {
+  if (v === null || v === undefined || v === '') return '—';
+  let d;
+  if (typeof v === 'number') d = new Date(v < 1e12 ? v * 1000 : v);
+  else if (/^\d+(\.\d+)?$/.test(String(v))) d = new Date(parseFloat(v) * 1000);
+  else d = new Date(v);
+  if (Number.isNaN(d.getTime())) return String(v);
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' +
+    pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+
+function fmtClock(v) {
+  if (!isNum(v) || v <= 0) return '—';
+  const d = new Date(v < 1e12 ? v * 1000 : v);
+  if (Number.isNaN(d.getTime())) return '—';
+  return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+}
+
+function fmtDuration(s) {
+  if (!isNum(s) || s < 0) return '—';
+  s = Math.floor(s);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const hms = pad2(h) + ':' + pad2(m) + ':' + pad2(sec);
+  return d > 0 ? d + ' d ' + hms : hms;
+}
+
+function voltParts(v) {
+  if (!isNum(v)) return { v: '—', unit: 'V' };
+  return { v: v.toFixed(3), unit: 'V' };
+}
+function currentParts(a) {
+  if (!isNum(a)) return { v: '—', unit: 'A' };
+  const abs = Math.abs(a);
+  if (abs >= 1) return { v: a.toFixed(2), unit: 'A' };
+  if (abs >= 1e-3) return { v: (a * 1e3).toFixed(abs < 0.01 ? 3 : 2), unit: 'mA' };
+  if (abs >= 1e-6) return { v: (a * 1e6).toFixed(1), unit: 'µA' };
+  return { v: (a * 1e9).toFixed(0), unit: 'nA' };
+}
+function powerParts(w) {
+  if (!isNum(w)) return { v: '—', unit: 'W' };
+  if (Math.abs(w) < 1) return { v: (w * 1000).toFixed(3), unit: 'mW' };
+  return { v: w.toFixed(2), unit: 'W' };
+}
+function fmtVolt(v) { const p = voltParts(v); return p.v === '—' ? '—' : p.v + ' ' + p.unit; }
+function fmtCurrent(a) { const p = currentParts(a); return p.v === '—' ? '—' : p.v + ' ' + p.unit; }
+function fmtPower(w) { const p = powerParts(w); return p.v === '—' ? '—' : p.v + ' ' + p.unit; }
+function fmtEnergy(j) {
+  if (!isNum(j)) return '—';
+  const mj = j * 1000;
+  if (Math.abs(mj) >= 1000) return (j).toFixed(2) + ' J';
+  return mj.toFixed(mj >= 100 ? 0 : mj >= 10 ? 1 : 2) + ' mJ';
+}
+function fmtMwh(mwh, digits) {
+  if (!isNum(mwh)) return '—';
+  const d = digits === undefined ? 2 : digits;
+  if (Math.abs(mwh) >= 1000) return (mwh / 1000).toFixed(d) + ' Wh';
+  return mwh.toFixed(d) + ' mWh';
+}
+function fmtAxisCurrent(a) {
+  if (!isNum(a)) return '—';
+  const abs = Math.abs(a);
+  if (abs >= 1) return a.toFixed(2) + ' A';
+  if (abs >= 1e-3) return (a * 1e3).toFixed(abs >= 0.01 ? 1 : 2) + ' mA';
+  if (abs >= 1e-6) return (a * 1e6).toFixed(1) + ' µA';
+  return (a * 1e9).toFixed(0) + ' nA';
+}
+function fmtAxisVolt(v) {
+  if (!isNum(v)) return '—';
+  return Math.abs(v) >= 1 ? v.toFixed(2) + ' V' : (v * 1000).toFixed(0) + ' mV';
+}
+function fmtSecondsTick(v) {
+  if (!isNum(v)) return '—';
+  if (v >= 10) return v.toFixed(0) + ' s';
+  if (v >= 1) return v.toFixed(1) + ' s';
+  return Math.round(v * 1000) + ' ms';
+}
+function fmtWindowLabel(w) {
+  if (w === 0.02) return '20 ms';
+  if (w === 0.05) return '50 ms';
+  if (w === 0.1) return '100 ms';
+  return (w >= 1 ? String(w) : w.toFixed(2)) + ' s';
+}
+function energyAxisLabel(j) {
+  if (!isNum(j)) return '—';
+  const mj = j * 1000;
+  if (Math.abs(mj) >= 1000) return (j).toFixed(1) + ' J';
+  return mj.toFixed(mj >= 100 ? 0 : mj >= 10 ? 1 : 2) + ' mJ';
+}
+
+/* ================================================================= canvas */
+function canvasCtx(canvas) {
+  if (!canvas) return null;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.round(canvas.clientWidth);
+  const h = Math.round(canvas.clientHeight);
+  if (!w || !h) return null;
+  const bw = Math.round(w * dpr);
+  const bh = Math.round(h * dpr);
+  if (canvas.width !== bw || canvas.height !== bh) {
+    canvas.width = bw;
+    canvas.height = bh;
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+
+function drawGrid(ctx, x0, y0, w, h, rows, cols) {
+  ctx.save();
+  ctx.strokeStyle = TOK.line;
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= rows; i++) {
+    const y = Math.round(y0 + (h * i) / rows) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x0, y);
+    ctx.lineTo(x0 + w, y);
+    ctx.stroke();
+  }
+  for (let j = 0; j <= (cols || 0); j++) {
+    const x = Math.round(x0 + (w * j) / cols) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x, y0);
+    ctx.lineTo(x, y0 + h);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawEmptyState(ctx, w, h, title, hint) {
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.setLineDash([4, 5]);
+  ctx.strokeStyle = TOK.line;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(1.5, 1.5, Math.max(2, w - 3), Math.max(2, h - 3));
+  ctx.setLineDash([]);
+  ctx.fillStyle = TOK.dim;
+  ctx.font = '12.5px ' + SANS;
+  ctx.fillText(title, w / 2, h / 2 - (hint ? 9 : 0));
+  if (hint) {
+    ctx.fillStyle = '#6e7681';
+    ctx.font = '11px ' + SANS;
+    ctx.fillText(hint, w / 2, h / 2 + 10);
+  }
+  ctx.restore();
+}
+
+function axisRange(loArr, hiArr, includeZero) {
+  let mn = Infinity;
+  let mx = -Infinity;
+  for (let i = 0; i < hiArr.length; i++) {
+    const hi = hiArr[i];
+    const lo = loArr[i];
+    if (isNum(hi) && hi > mx) mx = hi;
+    if (isNum(lo) && lo < mn) mn = lo;
+  }
+  if (!Number.isFinite(mn) || !Number.isFinite(mx)) return [0, 1];
+  if (mx - mn < 1e-9) {
+    const d = Math.max(Math.abs(mx) * 0.05, 1e-6);
+    mn -= d;
+    mx += d;
+  }
+  const span = mx - mn;
+  mn -= span * 0.1;
+  mx += span * 0.1;
+  if (includeZero && mn > 0 && mn < span * 0.45) mn = 0;
+  return [mn, mx];
+}
+
+/* =================================================================== wave */
+function drawWave() {
+  const c = canvasCtx($('cvWave'));
+  if (!c) return;
+  const ctx = c.ctx;
+  const w = c.w;
+  const h = c.h;
+  const pad = { l: 54, r: 58, t: 10, b: 22 };
+  const pw = Math.max(10, w - pad.l - pad.r);
+  const ph = Math.max(10, h - pad.t - pad.b);
+  drawGrid(ctx, pad.l, pad.t, pw, ph, 4, 4);
+
+  const d = state.wave;
+  if (state.bootPending) {
+    drawEmptyState(ctx, w, h, '加载中…', '正在连接本地服务');
+    return;
+  }
+  if (!state.showV && !state.showI) {
+    drawEmptyState(ctx, w, h, '两个通道都已隐藏', '点击「电压」或「电流」恢复');
+    return;
+  }
+  if (!d || !Array.isArray(d.v) || !d.v.length) {
+    drawEmptyState(ctx, w, h,
+      state.running ? '等待波形数据…' : '未在采集',
+      state.running ? '后端按极限 10 kHz 采集，20 Hz 推送一帧（短窗口点对点，长窗口 min/max 包络）' : '点击右上角「开始采集」，或选择历史会话查看分析');
+    return;
+  }
+
+  const n = Array.isArray(d.v) ? d.v.length : 0;
+  const vOk = Array.isArray(d.v) && d.v.length > 0 && d.v.every(isNum);
+  const iOk = Array.isArray(d.i) && d.i.length === n && d.i.every(isNum);
+  if (!vOk && !iOk) {
+    drawEmptyState(ctx, w, h, '波形数据不完整', '等待后端推送完整的 v / i 数组');
+    return;
+  }
+  if ((!state.showV || !vOk) && (!state.showI || !iOk)) {
+    drawEmptyState(ctx, w, h, '没有可显示的通道', '勾选「电压」或「电流」');
+    return;
+  }
+
+  const vHi = vOk && d.v_hi && d.v_hi.length ? d.v_hi : d.v;
+  const vLo = vOk && d.v_lo && d.v_lo.length ? d.v_lo : d.v;
+  const iHi = iOk && d.i_hi && d.i_hi.length ? d.i_hi : d.i;
+  const iLo = iOk && d.i_lo && d.i_lo.length ? d.i_lo : d.i;
+  const drawV = vOk && state.showV;
+  const drawI = iOk && state.showI;
+
+  const vRange = axisRange(vLo, vHi, false);
+  const iRange = axisRange(iLo, iHi, true);
+  const vMin = vRange[0], vMax = vRange[1];
+  const iMin = iRange[0], iMax = iRange[1];
+
+  const xOf = (idx) => pad.l + (n <= 1 ? pw / 2 : (idx / (n - 1)) * pw);
+  const yV = (val) => pad.t + ph - ((val - vMin) / (vMax - vMin || 1)) * ph;
+  const yI = (val) => pad.t + ph - ((val - iMin) / (iMax - iMin || 1)) * ph;
+
+  function envelope(valsHi, valsLo, yFn, color, alpha) {
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) ctx.lineTo(xOf(i), yFn(valsHi[i]));
+    for (let i = n - 1; i >= 0; i--) ctx.lineTo(xOf(i), yFn(valsLo[i]));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.globalAlpha = alpha;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  function line(vals, yFn, color, width) {
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const x = xOf(i);
+      const y = yFn(vals[i]);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+
+  if (drawV) {
+    envelope(vHi, vLo, yV, TOK.volt, 0.16);
+    line(d.v, yV, TOK.volt, 1.4);
+  }
+  if (drawI) {
+    envelope(iHi, iLo, yI, TOK.curr, 0.16);
+    line(d.i, yI, TOK.curr, 1.4);
+  }
+
+  ctx.font = '10px ' + FONT;
+  for (let i = 0; i <= 4; i++) {
+    const frac = i / 4;
+    const y = pad.t + ph - ph * frac;
+    if (drawV) {
+      ctx.fillStyle = TOK.volt;
+      ctx.textAlign = 'right';
+      ctx.fillText(fmtAxisVolt(vMin + (vMax - vMin) * frac), pad.l - 6, y + 3.5);
+    }
+    if (drawI) {
+      ctx.fillStyle = TOK.curr;
+      ctx.textAlign = 'left';
+      ctx.fillText(fmtAxisCurrent(iMin + (iMax - iMin) * frac), pad.l + pw + 6, y + 3.5);
+    }
+  }
+  ctx.fillStyle = TOK.dim;
+  ctx.font = '10px ' + SANS;
+  const win = state.waveMeta && isNum(state.waveMeta.window_s) ? state.waveMeta.window_s : state.windowS;
+  ctx.textAlign = 'left';
+  ctx.fillText('-' + fmtSecondsTick(win), pad.l, h - 5);
+  ctx.textAlign = 'center';
+  ctx.fillText('-' + fmtSecondsTick(win / 2), pad.l + pw / 2, h - 5);
+  ctx.textAlign = 'right';
+  ctx.fillText('现在', pad.l + pw, h - 5);
+}
+
+function renderWaveMeta() {
+  const meta = $('waveMeta');
+  const d = state.wave;
+  if (!d || !Array.isArray(d.v) || !d.v.length) {
+    meta.textContent = '双 Y 轴 · min/max 包络保峰';
+    return;
+  }
+  const win = (state.waveMeta && isNum(state.waveMeta.window_s)) ? state.waveMeta.window_s : state.windowS;
+  const samples = state.waveMeta && isNum(state.waveMeta.samples) ? state.waveMeta.samples.toLocaleString('en-US') : '—';
+  const mode = state.waveMeta && state.waveMeta.mode ? state.waveMeta.mode : 'envelope';
+  const rate = state.stats && isNum(state.stats.samples_per_second) ? Math.round(state.stats.samples_per_second) : null;
+  const modeText = mode === 'full'
+    ? '点对点原样（' + d.v.length + ' 点 = ' + samples + ' 个真实样本）'
+    : 'min/max 包络（' + d.v.length + ' 桶，每桶保极值）';
+  meta.textContent = '窗口 ' + fmtWindowLabel(win) + ' · 源样本 ' + samples + ' · ' + modeText +
+    (rate ? ' · 实测 ' + rate.toLocaleString('en-US') + ' Hz' : '');
+}
+
+function renderWaveLegend() {
+  const st = state.stats || {};
+  $('legV').hidden = !state.showV;
+  $('legI').hidden = !state.showI;
+  if (state.showV) {
+    $('legVVal').textContent = fmtVolt(st.v_last);
+    $('legVSub').textContent = isNum(st.v_min) && isNum(st.v_max) ? ' · ' + fmtVolt(st.v_min) + ' – ' + fmtVolt(st.v_max) : '';
+  }
+  if (state.showI) {
+    $('legIVal').textContent = fmtCurrent(st.i_last);
+    $('legISub').textContent = isNum(st.i_max) ? ' · 峰值 ' + fmtCurrent(st.i_max) : '';
+  }
+}
+
+function renderWaveOverlay() {
+  const note = $('waveNote');
+  const last = state.lastWaveAt;
+  const age = last ? Date.now() - last : Infinity;
+  if (state.wave && age > 3000) {
+    note.textContent = '最后数据 ' + fmtClock(last / 1000) + ' · 已冻结';
+    note.classList.add('show');
+  } else if (state.running && state.wsOpen && age > 1500) {
+    note.textContent = '实时流等待数据…';
+    note.classList.add('show');
+  } else {
+    note.classList.remove('show');
+    note.textContent = '';
+  }
+}
+
+/* ================================================================== bars */
+function drawBars() {
+  const c = canvasCtx($('cvBars'));
+  if (!c) return;
+  const ctx = c.ctx;
+  const w = c.w;
+  const h = c.h;
+  const pad = { l: 46, r: 8, t: 12, b: 22 };
+  const pw = Math.max(10, w - pad.l - pad.r);
+  const ph = Math.max(10, h - pad.t - pad.b);
+  drawGrid(ctx, pad.l, pad.t, pw, ph, 4, 0);
+
+  const chip = $('barsChip');
+  const foot = $('barsFoot');
+  if (state.bootPending || state.analysisLoading) {
+    chip.hidden = true;
+    foot.textContent = '分析加载中…';
+    drawEmptyState(ctx, w, h, '加载中…', '读取秒级聚合日志');
+    return;
+  }
+  if (state.analysisError) {
+    chip.hidden = true;
+    foot.textContent = state.analysisError;
+    drawEmptyState(ctx, w, h, '暂无分析数据', '选择其它会话，或先完成一次采集');
+    return;
+  }
+  const a = state.analysis;
+  const bars = a && Array.isArray(a.energy_bars_j) ? a.energy_bars_j.filter(isNum) : [];
+  const bw = a && isNum(a.bar_width_s) && a.bar_width_s > 0 ? a.bar_width_s : 1;
+  if (!bars.length) {
+    chip.hidden = true;
+    foot.textContent = '采集 ≥1 秒并落盘后生成';
+    drawEmptyState(ctx, w, h, '暂无每秒能量', '该会话没有可用的秒级行');
+    return;
+  }
+  const maxV = Math.max.apply(null, bars);
+  if (!(maxV > 0)) {
+    chip.hidden = true;
+    foot.textContent = '所有秒的能量均为 0';
+    drawEmptyState(ctx, w, h, '能量全为 0', '检查负载是否接通 / 量程是否合适');
+    return;
+  }
+  const total = bars.reduce((s, v) => s + v, 0);
+  const mean = total / bars.length;
+  const yOf = (v) => pad.t + ph - (v / maxV) * ph;
+
+  const step = pw / bars.length;
+  bars.forEach((v, i) => {
+    const bh = Math.max(v > 0 ? 1.5 : 0, (v / maxV) * ph);
+    const x = pad.l + i * step + step * 0.12;
+    const bwid = Math.max(1, step * 0.76);
+    ctx.fillStyle = v >= mean * 2.2 ? 'rgba(126,231,135,.95)' : 'rgba(126,231,135,.55)';
+    ctx.fillRect(x, pad.t + ph - bh, bwid, bh);
+  });
+
+  const my = yOf(mean);
+  ctx.save();
+  ctx.setLineDash([5, 4]);
+  ctx.strokeStyle = '#8b949e';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, my + 0.5);
+  ctx.lineTo(pad.l + pw, my + 0.5);
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = TOK.dim;
+  ctx.font = '10px ' + SANS;
+  ctx.textAlign = 'right';
+  ctx.fillText('均值 ' + fmtEnergy(mean), pad.l + pw - 2, my - 4);
+
+  ctx.font = '10px ' + FONT;
+  for (let i = 0; i <= 4; i++) {
+    const frac = i / 4;
+    ctx.fillStyle = TOK.dim;
+    ctx.textAlign = 'right';
+    ctx.fillText(energyAxisLabel(maxV * frac), pad.l - 6, pad.t + ph - ph * frac + 3.5);
+  }
+  ctx.textAlign = 'left';
+  ctx.fillText('0', pad.l, h - 5);
+  ctx.textAlign = 'center';
+  ctx.fillText(fmtSecondsTick((bars.length * bw) / 2), pad.l + pw / 2, h - 5);
+  ctx.textAlign = 'right';
+  ctx.fillText(fmtSecondsTick(bars.length * bw), pad.l + pw, h - 5);
+
+  chip.hidden = false;
+  chip.textContent = bars.length + ' 柱 · ' + (bw === 1 ? '1 s/柱' : bw.toFixed(1) + ' s/柱');
+  foot.textContent = '峰值 ' + fmtEnergy(maxV) + ' · 合计 ' + (total / 3.6).toFixed(2) + ' mWh · 均值 ' +
+    fmtEnergy(mean) + '（虚线）';
+}
+
+/* =================================================================== pie */
+function drawPie() {
+  const c = canvasCtx($('cvPie'));
+  if (!c) return;
+  const ctx = c.ctx;
+  const w = c.w;
+  const h = c.h;
+  const legend = $('pieLegend');
+  const chip = $('pieChip');
+  legend.textContent = '';
+
+  if (state.bootPending || state.analysisLoading) {
+    chip.hidden = true;
+    legend.textContent = '分析加载中…';
+    drawEmptyState(ctx, w, h, '加载中…', '读取电量拆分');
+    return;
+  }
+  if (state.analysisError) {
+    chip.hidden = true;
+    legend.textContent = state.analysisError;
+    drawEmptyState(ctx, w, h, '暂无拆分数据', '选择其它会话');
+    return;
+  }
+  const a = state.analysis;
+  const rep = a && a.report ? a.report : null;
+  const active = rep && isNum(rep.active_energy_mwh) ? Math.max(0, rep.active_energy_mwh) : 0;
+  const idle = rep && isNum(rep.idle_energy_mwh) ? Math.max(0, rep.idle_energy_mwh) : 0;
+  const total = active + idle;
+  if (!(total > 0)) {
+    chip.hidden = true;
+    legend.textContent = '恒定电流：无工作/待机可分';
+    drawEmptyState(ctx, w, h, '无工作/待机拆分', '电流恒定或会话过短时引擎不给拆分');
+    return;
+  }
+
+  const cx = w / 2;
+  const cy = h / 2 - 2;
+  const R = Math.min(w, h) / 2 - 12;
+  const ri = R * 0.6;
+  const gap = active > 0 && idle > 0 ? 0.014 : 0;
+  const start = -Math.PI / 2;
+  const activeFrac = active / total;
+  const a0 = start + gap;
+  const a1 = start + activeFrac * Math.PI * 2 - gap;
+  const b0 = start + activeFrac * Math.PI * 2 + gap;
+  const b1 = start + Math.PI * 2 - gap;
+
+  function slice(s0, s1, color) {
+    if (s1 <= s0) return;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, s0, s1);
+    ctx.arc(cx, cy, ri, s1, s0, true);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  slice(a0, a1, TOK.energy);
+  slice(b0, b1, TOK.curr);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  function labelPoint(s0, s1, frac, color) {
+    if (s1 <= s0) return;
+    const mid = (s0 + s1) / 2;
+    if (frac * 100 >= 10) {
+      ctx.fillStyle = '#0d1117';
+      ctx.font = '600 10.5px ' + FONT;
+      ctx.fillText((frac * 100).toFixed(1) + '%', cx + Math.cos(mid) * ((R + ri) / 2), cy + Math.sin(mid) * ((R + ri) / 2));
+      return;
+    }
+    const lx = cx + Math.cos(mid) * (R + 10);
+    const ly = cy + Math.sin(mid) * (R + 10);
+    const tx = cx + Math.cos(mid) * (R + 24);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(mid) * R, cy + Math.sin(mid) * R);
+    ctx.lineTo(lx, ly);
+    ctx.stroke();
+    ctx.fillStyle = TOK.fg;
+    ctx.font = '10px ' + FONT;
+    ctx.textAlign = Math.cos(mid) >= 0 ? 'left' : 'right';
+    ctx.fillText((frac * 100).toFixed(1) + '%', tx, ly);
+    ctx.textAlign = 'center';
+  }
+  labelPoint(a0, a1, activeFrac, TOK.energy);
+  labelPoint(b0, b1, idle / total, TOK.curr);
+
+  ctx.fillStyle = TOK.fg;
+  ctx.font = '600 14px ' + FONT;
+  ctx.fillText(total.toFixed(1), cx, cy - 3);
+  ctx.fillStyle = TOK.dim;
+  ctx.font = '9.5px ' + SANS;
+  ctx.fillText('mWh 合计', cx, cy + 12);
+
+  function legendRow(color, name, mwh, frac) {
+    const row = el('div', 'row');
+    const dot = el('i', 'legend-swatch');
+    dot.style.background = color;
+    row.appendChild(dot);
+    row.appendChild(el('span', '', name + ' '));
+    row.appendChild(el('b', '', mwh.toFixed(2) + ' mWh'));
+    row.appendChild(el('span', '', ' · ' + (frac * 100).toFixed(1) + '%'));
+    legend.appendChild(row);
+  }
+  legendRow(TOK.energy, '工作', active, activeFrac);
+  legendRow(TOK.curr, '待机', idle, idle / total);
+
+  chip.hidden = false;
+  chip.textContent = '工作 ' + (activeFrac * 100).toFixed(1) + '%';
+}
+
+/* ============================================================= histogram */
+function drawHistogram() {
+  const c = canvasCtx($('cvHist'));
+  if (!c) return;
+  const ctx = c.ctx;
+  const w = c.w;
+  const h = c.h;
+  const pad = { l: 40, r: 10, t: 12, b: 22 };
+  const pw = Math.max(10, w - pad.l - pad.r);
+  const ph = Math.max(10, h - pad.t - pad.b);
+  drawGrid(ctx, pad.l, pad.t, pw, ph, 4, 0);
+
+  const foot = $('histFoot');
+  const btn = $('btnLog');
+  if (state.bootPending || state.analysisLoading) {
+    foot.textContent = '分析加载中…';
+    drawEmptyState(ctx, w, h, '加载中…', '读取电流分布');
+    return;
+  }
+  if (state.analysisError) {
+    foot.textContent = state.analysisError;
+    drawEmptyState(ctx, w, h, '暂无分布数据', '选择其它会话');
+    return;
+  }
+  const a = state.analysis;
+  const hist = a && a.histogram ? a.histogram : null;
+  const counts = hist && Array.isArray(hist.counts) ? hist.counts.map(Number).filter(isNum) : [];
+  const edges = hist && Array.isArray(hist.edges) ? hist.edges.map(Number) : [];
+  if (!counts.length || edges.length < 2) {
+    foot.textContent = '该会话没有可用的秒级行';
+    drawEmptyState(ctx, w, h, '样本不足', '至少需要 1 行 1 Hz 聚合数据');
+    return;
+  }
+
+  const log = state.logHist;
+  btn.setAttribute('aria-pressed', log ? 'true' : 'false');
+  btn.classList.toggle('active', log);
+  btn.textContent = log ? '线性轴' : '对数轴';
+  const maxC = Math.max.apply(null, counts.concat([1]));
+  const logMax = Math.log10(1 + maxC);
+  const yFrac = (cval) => {
+    if (log) return logMax > 0 ? Math.log10(1 + Math.max(0, cval)) / logMax : 0;
+    return maxC > 0 ? Math.max(0, cval) / maxC : 0;
+  };
+
+  const step = pw / counts.length;
+  let domIdx = -1;
+  if (hist && isNum(hist.dominant_center) && edges.length === counts.length + 1) {
+    let best = Infinity;
+    for (let i = 0; i < counts.length; i++) {
+      const center = (edges[i] + edges[i + 1]) / 2;
+      const dist = Math.abs(center - hist.dominant_center);
+      if (dist < best) { best = dist; domIdx = i; }
+    }
+  }
+  counts.forEach((cval, i) => {
+    const bh = Math.max(cval > 0 ? 1.5 : 0, yFrac(cval) * ph);
+    const x = pad.l + i * step + step * 0.12;
+    const bwid = Math.max(1, step * 0.76);
+    ctx.fillStyle = i === domIdx ? 'rgba(76,201,240,.95)' : 'rgba(76,201,240,.5)';
+    ctx.fillRect(x, pad.t + ph - bh, bwid, bh);
+  });
+
+  ctx.font = '10px ' + FONT;
+  for (let i = 0; i <= 4; i++) {
+    const frac = i / 4;
+    const y = pad.t + ph - ph * frac;
+    const cval = log ? Math.pow(10, frac * logMax) - 1 : maxC * frac;
+    ctx.fillStyle = TOK.dim;
+    ctx.textAlign = 'right';
+    ctx.fillText(String(Math.round(cval)), pad.l - 6, y + 3.5);
+  }
+
+  if (domIdx >= 0) {
+    const xCenter = pad.l + domIdx * step + step / 2;
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = 'rgba(76,201,240,.75)';
+    ctx.beginPath();
+    ctx.moveTo(xCenter + 0.5, pad.t);
+    ctx.lineTo(xCenter + 0.5, pad.t + ph);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = TOK.curr;
+    ctx.font = '10px ' + FONT;
+    ctx.textAlign = xCenter > pad.l + pw * 0.6 ? 'right' : 'left';
+    ctx.fillText('主峰 ' + fmtAxisCurrent(hist.dominant_center), xCenter + (xCenter > pad.l + pw * 0.6 ? -4 : 4), pad.t + 9);
+  }
+
+  ctx.fillStyle = TOK.dim;
+  ctx.font = '10px ' + FONT;
+  ctx.textAlign = 'left';
+  ctx.fillText(fmtAxisCurrent(edges[0]), pad.l, h - 5);
+  ctx.textAlign = 'center';
+  ctx.fillText(fmtAxisCurrent(edges[Math.floor(edges.length / 2)]), pad.l + pw / 2, h - 5);
+  ctx.textAlign = 'right';
+  ctx.fillText(fmtAxisCurrent(edges[edges.length - 1]), pad.l + pw, h - 5);
+
+  const total = counts.reduce((s, v) => s + v, 0);
+  foot.textContent = '共 ' + total.toLocaleString('en-US') + ' 个样本 · 主峰 ' +
+    fmtAxisCurrent(hist.dominant_center) + (log ? ' · 纵轴对数' : ' · 纵轴线性');
+}
+
+/* ============================================================ cumulative */
+function drawCumulative() {
+  const c = canvasCtx($('cvCum'));
+  if (!c) return;
+  const ctx = c.ctx;
+  const w = c.w;
+  const h = c.h;
+  const pad = { l: 48, r: 12, t: 14, b: 22 };
+  const pw = Math.max(10, w - pad.l - pad.r);
+  const ph = Math.max(10, h - pad.t - pad.b);
+  drawGrid(ctx, pad.l, pad.t, pw, ph, 4, 0);
+
+  const chip = $('cumChip');
+  const foot = $('cumFoot');
+  if (state.bootPending || state.analysisLoading) {
+    chip.hidden = true;
+    foot.textContent = '分析加载中…';
+    drawEmptyState(ctx, w, h, '加载中…', '累计电量曲线');
+    return;
+  }
+  if (state.analysisError) {
+    chip.hidden = true;
+    foot.textContent = state.analysisError;
+    drawEmptyState(ctx, w, h, '暂无累计曲线', '选择其它会话');
+    return;
+  }
+  const a = state.analysis;
+  let points = [];
+  let unit = '分钟';
+  let source = '';
+  if (a && Array.isArray(a.per_minute) && a.per_minute.length) {
+    let acc = 0;
+    points = a.per_minute.map((p, i) => {
+      acc += (p && isNum(Number(p.energy_mwh))) ? Number(p.energy_mwh) : 0;
+      const x = p && isNum(Number(p.minute)) ? Number(p.minute) : i;
+      return { x, y: acc };
+    });
+    source = '按分钟聚合';
+  } else if (a && Array.isArray(a.energy_bars_j) && a.energy_bars_j.length) {
+    let acc = 0;
+    const bw = a && isNum(a.bar_width_s) && a.bar_width_s > 0 ? a.bar_width_s : 1;
+    points = a.energy_bars_j.map((j, i) => {
+      acc += (Number(j) || 0) / 3.6;
+      return { x: i * bw, y: acc };
+    });
+    unit = '秒';
+    source = '按每秒能量柱累加';
+  }
+  if (points.length < 2) {
+    chip.hidden = true;
+    foot.textContent = '至少需要 2 个数据点';
+    drawEmptyState(ctx, w, h, '会话太短', '累计曲线至少需要 2 个秒级数据点');
+    return;
+  }
+  const yMax = Math.max(points[points.length - 1].y, 1e-9);
+  const x0 = points[0].x;
+  const x1 = points[points.length - 1].x || 1;
+
+  const xOf = (x) => pad.l + ((x - x0) / (x1 - x0 || 1)) * pw;
+  const yOf = (y) => pad.t + ph - (y / yMax) * ph;
+
+  ctx.beginPath();
+  ctx.moveTo(xOf(points[0].x), pad.t + ph);
+  points.forEach((p) => ctx.lineTo(xOf(p.x), yOf(p.y)));
+  ctx.lineTo(xOf(points[points.length - 1].x), pad.t + ph);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(126,231,135,.14)';
+  ctx.fill();
+
+  ctx.beginPath();
+  points.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(xOf(p.x), yOf(p.y));
+    else ctx.lineTo(xOf(p.x), yOf(p.y));
+  });
+  ctx.strokeStyle = TOK.energy;
+  ctx.lineWidth = 1.7;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  const last = points[points.length - 1];
+  ctx.fillStyle = TOK.energy;
+  ctx.beginPath();
+  ctx.arc(xOf(last.x), yOf(last.y), 2.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.font = '10px ' + FONT;
+  for (let i = 0; i <= 4; i++) {
+    const frac = i / 4;
+    ctx.fillStyle = TOK.dim;
+    ctx.textAlign = 'right';
+    ctx.fillText(fmtMwh(yMax * frac, yMax >= 1 ? 1 : 2), pad.l - 6, pad.t + ph - ph * frac + 3.5);
+  }
+  ctx.textAlign = 'left';
+  ctx.fillText('0 ' + unit, pad.l, h - 5);
+  ctx.textAlign = 'center';
+  ctx.fillText(((x1 - x0) / 2).toFixed(0) + ' ' + unit, pad.l + pw / 2, h - 5);
+  ctx.textAlign = 'right';
+  ctx.fillText(x1.toFixed(0) + ' ' + unit, pad.l + pw, h - 5);
+
+  chip.hidden = false;
+  chip.textContent = points.length + ' 点';
+  foot.textContent = '累计 ' + fmtMwh(last.y, 2) + ' · ' + source;
+}
+
+/* ============================================================== analysis */
+function analysisMsgForEmpty() {
+  if (state.running) return '采集中：秒级数据落盘后即可分析';
+  return '等待分析数据';
+}
+
+function drawCharts() {
+  drawBars();
+  drawPie();
+  drawHistogram();
+  drawCumulative();
+}
+
+function drawAllCharts() {
+  drawWave();
+  drawCharts();
+  renderWaveMeta();
+  renderWaveLegend();
+  renderWaveOverlay();
+}
+
+function renderAnalysisMeta() {
+  const sel = $('analysisSelect');
+  const meta = $('analysisMeta');
+  const chips = $('analysisChips');
+  const details = $('analysisTextWrap');
+  const text = $('analysisText');
+  const a = state.analysis;
+
+  if (state.analysisLoading) {
+    meta.textContent = '分析加载中…';
+  } else if (!state.pick) {
+    meta.textContent = '暂无会话 —— 先开始一次采集';
+  } else if (!a) {
+    meta.textContent = state.analysisError || '暂无分析数据';
+  } else {
+    const rep = a.report || {};
+    const pieces = [];
+    pieces.push('电量 ' + fmtMwh(rep.energy_mwh));
+    pieces.push('时长 ' + fmtDuration(rep.duration_s));
+    if (a.pulses && isNum(Number(a.pulses.count))) pieces.push('事件 ' + Number(a.pulses.count).toLocaleString('en-US') + ' 次');
+    if (rep && isNum(rep.duty_ratio)) pieces.push('占空比 ' + (rep.duty_ratio * 100).toFixed(2) + '%');
+    meta.textContent = pieces.join(' · ');
+  }
+
+  if (a && a.report) {
+    const rep = a.report;
+    chips.hidden = false;
+    const bits = [];
+    if (isNum(rep.energy_mwh)) bits.push(fmtMwh(rep.energy_mwh));
+    if (isNum(rep.p_avg_w)) bits.push('均 ' + fmtPower(rep.p_avg_w));
+    if (a.pulses && isNum(Number(a.pulses.period_s)) && Number(a.pulses.period_s) > 0) {
+      bits.push('周期 ' + Number(a.pulses.period_s).toFixed(2) + ' s');
+    }
+    chips.textContent = bits.join(' · ');
+  } else {
+    chips.hidden = true;
+  }
+
+  if (a && typeof a.text === 'string' && a.text.trim()) {
+    details.hidden = false;
+    text.textContent = a.text;
+  } else {
+    details.hidden = true;
+    text.textContent = '';
+  }
+
+  sel.disabled = !state.sessions.length;
+  $('btnAnalysisRefresh').disabled = !state.pick || state.analysisLoading || state.demo;
+}
+
+function fillAnalysisSelect() {
+  const sel = $('analysisSelect');
+  const current = state.pick;
+  sel.textContent = '';
+  if (!state.sessions.length) {
+    const opt = el('option', '', '暂无会话');
+    opt.value = '';
+    sel.appendChild(opt);
+    sel.disabled = true;
+    return;
+  }
+  state.sessions.forEach((s) => {
+    const opt = el('option', '', (s.name || '未命名') + ' · ' + s.run_id);
+    opt.value = s.run_id;
+    sel.appendChild(opt);
+  });
+  if (current && state.sessions.some((s) => s.run_id === current)) sel.value = current;
+  sel.disabled = !state.sessions.length;
+}
+
+function showAnalysisLoading() {
+  state.analysisLoading = true;
+  state.analysisError = '';
+  renderAnalysisMeta();
+  drawCharts();
+}
+
+async function loadAnalysis(runId, opts) {
+  if (!runId) return;
+  const force = !!(opts && opts.force);
+  if (!force && state.analysis && state.analysis.run_id === runId && !state.analysisError) {
+    renderAnalysisMeta();
+    drawCharts();
+    return;
+  }
+  const token = ++state.analysisToken;
+  showAnalysisLoading();
+  try {
+    const data = await api('/api/analysis?run_id=' + encodeURIComponent(runId));
+    if (token !== state.analysisToken) return;
+    state.analysis = data;
+    state.analysisError = '';
+    clearError('分析');
+  } catch (err) {
+    if (token !== state.analysisToken) return;
+    state.analysis = null;
+    if (err.status === 404) {
+      state.analysisError = '该会话暂无分析数据（还没有秒级行）';
+      clearError('分析');
+    } else {
+      state.analysisError = '分析失败：' + err.message;
+      apiFailed(err, '分析');
+    }
+  } finally {
+    if (token === state.analysisToken) {
+      state.analysisLoading = false;
+      renderAnalysisMeta();
+      drawCharts();
+    }
+  }
+}
+
+function selectAnalysis(runId, opts) {
+  if (!runId) return;
+  state.pick = runId;
+  fillAnalysisSelect();
+  $('analysisSelect').value = runId;
+  syncSessionRows();
+  if (state.demo && state.demoData && state.demoData.analyses[runId]) {
+    state.analysis = state.demoData.analyses[runId];
+    state.analysisError = '';
+    state.analysisLoading = false;
+    renderAnalysisMeta();
+    drawCharts();
+    return;
+  }
+  loadAnalysis(runId, opts);
+}
+
+function syncSessionRows() {
+  const rows = $('sessionsBody').querySelectorAll('tr[data-run]');
+  rows.forEach((row) => {
+    const picked = row.dataset.run === state.pick;
+    row.classList.toggle('is-pick', picked);
+    const radio = row.querySelector('input[name="analysisPick"]');
+    if (radio) radio.checked = picked;
+  });
+}
+
+/* ============================================================ status/kpi */
+function applyStatus(s) {
+  if (!s || typeof s !== 'object') return;
+  state.statusLoaded = true;
+  state.lastStatusAt = Date.now();
+  state.stale = false;
+  state.connected = !!s.connected;
+  const running = (s.session_running !== undefined) ? !!s.session_running : !!s.running;
+  state.running = running;
+  if (s.run && s.run.run_id) {
+    state.run = {
+      run_id: String(s.run.run_id),
+      name: s.run.name || '',
+      started_at: s.run.started_at,
+      end_reason: s.run.end_reason || ''
+    };
+  } else if (!running) {
+    state.run = null;
+  }
+  if (s.stats && typeof s.stats === 'object') state.stats = s.stats;
+  if (Array.isArray(s.alerts)) state.serverAlerts = s.alerts;
+  renderHeader();
+  renderKpis();
+  renderAlerts();
+  renderWaveLegend();
+  updateButtons();
+}
+
+function renderHeader() {
+  const pill = $('connPill');
+  const txt = $('connText');
+  pill.className = 'pill';
+  if (state.demo) {
+    pill.classList.add('demo');
+    txt.textContent = '演示数据';
+  } else if (state.connected && state.running) {
+    pill.classList.add('on');
+    txt.textContent = '采集中';
+  } else if (state.connected) {
+    pill.classList.add('on');
+    txt.textContent = '已连接';
+  } else if (!state.statusLoaded) {
+    pill.classList.add('busy');
+    txt.textContent = '连接中…';
+  } else {
+    pill.classList.add('off');
+    txt.textContent = '未连接';
+  }
+  const name = state.run && state.run.name ? state.run.name : (state.run && state.run.run_id ? '未命名会话' : '无活动会话');
+  $('runName').textContent = name;
+  $('runName').title = name;
+  $('runId').textContent = state.run && state.run.run_id ? state.run.run_id : '';
+}
+
+function setKpi(vId, uId, sId, parts, sub, stale) {
+  $(vId).textContent = parts.v;
+  $(uId).textContent = parts.unit || '';
+  $(sId).textContent = sub || '—';
+  if (stale !== undefined) {
+    const card = $(vId).closest('.kpi');
+    if (card) card.dataset.stale = stale ? '1' : '0';
+  }
+}
+
+function renderKpis() {
+  const st = state.stats || {};
+  const idle = !state.running && !state.run;
+  if (idle) {
+    setKpi('kpiEnergyV', 'kpiEnergyU', 'kpiEnergyS', { v: '—', unit: 'Wh' }, '尚无会话');
+    setKpi('kpiElapsedV', 'kpiElapsedU', 'kpiElapsedS', { v: '—', unit: '' }, '等待采集');
+    setKpi('kpiPowerV', 'kpiPowerU', 'kpiPowerS', { v: '—', unit: 'W' }, '等待采集');
+    setKpi('kpiVoltV', 'kpiVoltU', 'kpiVoltS', { v: '—', unit: 'V' }, '等待采集', false);
+    setKpi('kpiCurrV', 'kpiCurrU', 'kpiCurrS', { v: '—', unit: 'A' }, '等待采集', false);
+    setKpi('kpiRateV', 'kpiRateU', 'kpiRateS', { v: '—', unit: 'kHz' },
+      isNum(st.dropped_packets) && st.dropped_packets > 0
+        ? '丢包 ' + st.dropped_packets.toLocaleString('en-US') + ' · 等待采集'
+        : '等待采集');
+    return;
+  }
+  const wh = isNum(st.energy_wh) ? st.energy_wh : (isNum(st.energy_mwh) ? st.energy_mwh / 1000 : null);
+  if (wh === null) {
+    setKpi('kpiEnergyV', 'kpiEnergyU', 'kpiEnergyS', { v: '—', unit: 'Wh' }, '等待数据');
+  } else {
+    setKpi('kpiEnergyV', 'kpiEnergyU', 'kpiEnergyS', { v: wh.toFixed(4), unit: 'Wh' },
+      (wh * 1000).toFixed(2) + ' mWh · ' + (wh * 3600).toFixed(1) + ' J');
+  }
+
+  const elapsed = isNum(st.elapsed_s) ? st.elapsed_s : null;
+  setKpi('kpiElapsedV', 'kpiElapsedU', 'kpiElapsedS', { v: elapsed === null ? '—' : fmtDuration(elapsed), unit: '' },
+    state.run && isNum(state.run.started_at) && state.run.started_at > 0
+      ? '起始 ' + fmtDateTime(state.run.started_at)
+      : '—');
+
+  const avg = isNum(st.average_power_w) ? st.average_power_w : null;
+  const pParts = avg === null ? { v: '—', unit: 'W' } : powerParts(avg);
+  setKpi('kpiPowerV', 'kpiPowerU', 'kpiPowerS', pParts,
+    isNum(st.p_last) ? '瞬时 ' + fmtPower(st.p_last) : '—', state.stale);
+
+  const vParts = isNum(st.v_last) ? voltParts(st.v_last) : { v: '—', unit: 'V' };
+  setKpi('kpiVoltV', 'kpiVoltU', 'kpiVoltS', vParts,
+    (isNum(st.v_min) && isNum(st.v_max) && st.v_max > 0)
+      ? '范围 ' + fmtVolt(st.v_min) + ' – ' + fmtVolt(st.v_max)
+      : '—', state.stale);
+
+  const iParts = isNum(st.i_last) ? currentParts(st.i_last) : { v: '—', unit: 'A' };
+  setKpi('kpiCurrV', 'kpiCurrU', 'kpiCurrS', iParts,
+    isNum(st.i_max) ? '峰值 ' + fmtCurrent(st.i_max) : '—', state.stale);
+
+  const rate = isNum(st.sample_rate_hz) ? st.sample_rate_hz : null;
+  setKpi('kpiRateV', 'kpiRateU', 'kpiRateS',
+    rate && rate > 0 ? { v: (rate / 1000).toFixed(1), unit: 'kHz' } : { v: '—', unit: 'kHz' },
+    '丢包 ' + (isNum(st.dropped_packets) ? st.dropped_packets.toLocaleString('en-US') : '—') +
+    ' · 空洞 ' + (isNum(st.gaps) ? st.gaps.toLocaleString('en-US') : '—') +
+    ' · 日志 ' + (isNum(st.journal_rows) ? st.journal_rows.toLocaleString('en-US') : '—') + ' 行');
+
+  if (state.stale) {
+    $('kpiVoltS').textContent += ' · 陈旧';
+    $('kpiCurrS').textContent += ' · 陈旧';
+    $('kpiPowerS').textContent += ' · 陈旧';
+  }
+}
+
+/* ================================================================ alerts */
+function alertItems() {
+  const items = [];
+  if (state.fatal) items.push({ kind: 'error', text: state.fatal });
+  Object.keys(state.errors || {}).forEach((key) => {
+    items.push({ kind: 'error', text: state.errors[key] });
+  });
+  if (!state.demo) {
+    if (state.stale && !Object.keys(state.errors).length) {
+      items.push({ kind: 'warn', text: '实时状态超过 3 秒未更新 —— 显示已冻结；请检查采集进程与 USB 连接。' });
+    }
+    if (!state.connected && state.statusLoaded && !Object.keys(state.errors).length && !state.fatal) {
+      items.push({ kind: 'warn', text: '设备未连接 —— 插好 PC 口 USB 并确认没有其它采集进程占用设备。' });
+    }
+    if (state.running && state.stats && state.stats.dropped_packets > 0) {
+      items.push({ kind: 'warn', text: '采集丢包 ' + state.stats.dropped_packets + ' 包 —— 检查 USB 线与主机负载。' });
+    }
+    if (state.running && state.stats && state.stats.gaps > 0) {
+      items.push({ kind: 'warn', text: '检测到 ' + state.stats.gaps + ' 次数据空洞 —— 电量按实测时长积分，不把空洞计入。' });
+    }
+    if (state.running && state.stats && isNum(state.stats.sample_rate_hz) && state.stats.sample_rate_hz > 0 &&
+      state.stats.sample_rate_hz < 9000) {
+      items.push({ kind: 'warn', text: '采样率偏低：' + Math.round(state.stats.sample_rate_hz) + ' Hz（正常 10 kHz）。' });
+    }
+    if (state.statusLoaded && !state.wsOpen && Date.now() - BOOT_AT > 4000 &&
+      !Object.keys(state.errors).length) {
+      items.push({ kind: 'warn', text: '实时波形连接未建立 —— 正在自动重连；KPI 仍由状态轮询更新。' });
+    }
+    (state.serverAlerts || []).forEach((a) => {
+      if (a && a.message) items.push({ kind: 'warn', text: String(a.message) });
+    });
+  }
+  return items;
+}
+
+function renderAlerts() {
+  const bar = $('alertbar');
+  const list = $('alertList');
+  const items = alertItems();
+  const sig = items.map((i) => i.text).join('\u0001');
+  if (!items.length || sig === state.dismissSig) {
+    bar.classList.remove('show', 'warn');
+    list.textContent = '';
+    return;
+  }
+  bar.classList.add('show');
+  bar.classList.toggle('warn', !items.some((i) => i.kind === 'error'));
+  list.textContent = '';
+  items.forEach((item) => list.appendChild(el('div', 'alert-line', '• ' + item.text)));
+}
+
+function dismissAlerts() {
+  state.dismissSig = alertItems().map((i) => i.text).join('\u0001');
+  renderAlerts();
+}
+
+function apiFailed(err, what) {
+  const message = what + '失败：' + (err.message || String(err)) + ' —— ' + hintFor(err);
+  const changed = state.errors[what] !== message;
+  state.errors[what] = message;
+  state.dismissSig = '';
+  renderAlerts();
+  if (changed) toast(message, 'err', 6000);
+}
+
+function clearError(what) {
+  if (state.errors[what]) {
+    delete state.errors[what];
+    renderAlerts();
+  }
+}
+
+function actionFailed(err, what) {
+  const message = what + '失败：' + (err.message || String(err)) + ' —— ' + hintFor(err);
+  state.errors[what] = message;
+  state.dismissSig = '';
+  renderAlerts();
+  toast(message, 'err', 6000);
+}
+
+/* =============================================================== buttons */
+function updateButtons() {
+  const busy = state.busy;
+  const demo = state.demo;
+  const hasRun = !!(state.run && state.run.run_id);
+  const target = hasRun ? state.run.run_id : state.pick;
+  const start = $('btnStart');
+  start.disabled = busy || demo || !state.connected || state.running;
+  start.title = demo ? '演示模式不执行后端操作'
+    : !state.connected ? '设备未连接：先确认 USB 与占用进程'
+    : state.running ? '已经在采集' : '开始一次新的测量会话';
+  const stop = $('btnStop');
+  stop.disabled = busy || demo || !state.running;
+  stop.title = demo ? '演示模式不执行后端操作' : !state.running ? '当前没有进行中的会话' : '结束当前会话并保存';
+  const rename = $('btnRename');
+  rename.disabled = busy || demo || !target;
+  rename.title = demo ? '演示模式不执行后端操作' : !target ? '没有可重命名的会话' : '修改会话显示名称（run_id 不变）';
+  const exp = $('btnExport');
+  exp.disabled = busy || demo || !target;
+  exp.title = demo ? '演示模式不执行后端操作' : !target ? '没有可导出的会话' : '导出报告 zip';
+  const cmp = $('btnCompare');
+  cmp.disabled = busy || demo || state.compareLoading || state.compareIds.length !== 2;
+  cmp.title = demo ? '演示模式不执行后端操作'
+    : state.compareIds.length !== 2 ? '勾选两个会话后对比' : '对比当前选中的两个会话';
+  $('btnAnalysisRefresh').disabled = !state.pick || state.analysisLoading || demo;
+  $('btnRefresh').disabled = busy;
+}
+
+/* ================================================================ toasts */
+function toast(message, kind, ms) {
+  const box = $('toastBox');
+  const t = el('div', 'toast' + (kind === 'err' ? ' err' : kind === 'warn' ? ' warn' : ''));
+  t.appendChild(el('span', 'dot'));
+  t.appendChild(el('span', '', message));
+  box.appendChild(t);
+  while (box.children.length > 3) box.removeChild(box.firstChild);
+  const life = ms || 4200;
+  setTimeout(() => {
+    t.style.opacity = '0';
+    t.style.transition = 'opacity .2s';
+    setTimeout(() => t.remove(), 220);
+  }, life);
+}
+
+/* ================================================================ modal */
+function openModal(opts) {
+  return new Promise((resolve) => {
+    const root = $('modalRoot');
+    root.textContent = '';
+    root.setAttribute('aria-hidden', 'false');
+    const box = el('div', 'modal');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', opts.title || '对话框');
+    box.appendChild(el('h3', '', opts.title || ''));
+    if (opts.desc) box.appendChild(el('p', 'desc', opts.desc));
+
+    const fields = [];
+    (opts.fields || []).forEach((f) => {
+      const wrap = el('div', 'field');
+      const id = 'mf_' + f.name;
+      const label = el('label', '', f.label || f.name);
+      label.setAttribute('for', id);
+      wrap.appendChild(label);
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.id = id;
+      input.value = f.value || '';
+      if (f.placeholder) input.placeholder = f.placeholder;
+      wrap.appendChild(input);
+      if (f.hint) wrap.appendChild(el('span', 'hint', f.hint));
+      box.appendChild(wrap);
+      fields.push({ name: f.name, input, required: !!f.required });
+    });
+
+    const errBox = el('p', 'modal-error');
+    box.appendChild(errBox);
+    const actions = el('div', 'modal-actions');
+    const cancel = el('button', 'btn ghost', '取消');
+    cancel.type = 'button';
+    const ok = el('button', 'btn primary', opts.confirmText || '确定');
+    ok.type = 'button';
+    actions.appendChild(cancel);
+    actions.appendChild(ok);
+    box.appendChild(actions);
+    root.appendChild(box);
+    root.classList.add('show');
+
+    let closed = false;
+    function close(value) {
+      if (closed) return;
+      closed = true;
+      root.classList.remove('show');
+      root.textContent = '';
+      root.setAttribute('aria-hidden', 'true');
+      document.removeEventListener('keydown', onKey);
+      root.onclick = null;
+      resolve(value);
+    }
+    function submit() {
+      const values = {};
+      for (const f of fields) {
+        const v = f.input.value.trim();
+        if (f.required && !v) {
+          errBox.textContent = '请填写「' + f.name + '」。';
+          errBox.classList.add('show');
+          f.input.focus();
+          return;
+        }
+        values[f.name] = v;
+      }
+      close(values);
+    }
+    function onKey(ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); close(null); }
+      else if (ev.key === 'Enter' && ev.target && ev.target.tagName === 'INPUT') { ev.preventDefault(); submit(); }
+    }
+    cancel.addEventListener('click', () => close(null));
+    ok.addEventListener('click', submit);
+    root.onclick = (ev) => { if (ev.target === root) close(null); };
+    document.addEventListener('keydown', onKey);
+    const first = box.querySelector('input');
+    if (first) { first.focus(); first.select(); } else ok.focus();
+  });
+}
+
+/* ============================================================== sessions */
+const END_REASON = {
+  '': { text: '—', cls: '' },
+  '进行中': { text: '进行中', cls: 'run' },
+  running: { text: '进行中', cls: 'run' },
+  manual: { text: '手动结束', cls: 'ok' },
+  auto_stop: { text: '自动停止', cls: 'ok' },
+  device_lost: { text: '掉线结束', cls: 'bad' },
+  restart: { text: '重启续计', cls: 'warn' }
+};
+
+function reasonInfo(raw) {
+  const key = raw === null || raw === undefined ? '' : String(raw);
+  return END_REASON[key] || { text: key || '—', cls: '' };
+}
+
+function renderSessions() {
+  const body = $('sessionsBody');
+  body.textContent = '';
+  const sessions = state.sessions || [];
+  $('libMeta').textContent = sessions.length
+    ? '共 ' + sessions.length + ' 个会话 · 刷新于 ' + fmtClock(Date.now() / 1000)
+    : '暂无历史会话';
+
+  if (!sessions.length) {
+    const tr = el('tr');
+    const td = el('td', 'empty-cell');
+    td.colSpan = 10;
+    td.appendChild(el('b', '', '还没有会话'));
+    td.appendChild(document.createTextNode(' —— 连接设备后点击「开始采集」，或在 out/sessions/ 写入历史会话后点「刷新列表」。'));
+    tr.appendChild(td);
+    body.appendChild(tr);
+    updateButtons();
+    return;
+  }
+
+  sessions.forEach((s) => {
+    const tr = el('tr');
+    tr.dataset.run = s.run_id;
+    if (s.run_id === state.pick) tr.classList.add('is-pick');
+
+    const tdPick = el('td', 'c-pick');
+    const pickLabel = el('label', 'pick');
+    pickLabel.title = '显示该会话的分析';
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'analysisPick';
+    radio.value = s.run_id;
+    radio.checked = s.run_id === state.pick;
+    radio.setAttribute('aria-label', '分析 ' + (s.name || s.run_id));
+    pickLabel.appendChild(radio);
+    tdPick.appendChild(pickLabel);
+    tr.appendChild(tdPick);
+
+    const tdAb = el('td', 'c-ab');
+    const abLabel = el('label', 'pick');
+    abLabel.title = '加入 A/B 对比（最多两个）';
+    const cmp = document.createElement('input');
+    cmp.type = 'checkbox';
+    cmp.className = 'cmp';
+    cmp.value = s.run_id;
+    cmp.checked = state.compareIds.indexOf(s.run_id) >= 0;
+    cmp.disabled = state.demo;
+    cmp.title = state.demo ? '演示模式不执行后端对比' : '加入 A/B 对比';
+    cmp.setAttribute('aria-label', '对比 ' + (s.name || s.run_id));
+    abLabel.appendChild(cmp);
+    tdAb.appendChild(abLabel);
+    tr.appendChild(tdAb);
+
+    const tdRun = el('td', 'c-run');
+    const runCode = el('span', 'run-id', s.run_id);
+    runCode.title = s.run_id;
+    tdRun.appendChild(runCode);
+    tr.appendChild(tdRun);
+
+    const tdName = el('td', '', s.name || '未命名会话');
+    tdName.title = s.name || '';
+    tr.appendChild(tdName);
+
+    const tdStart = el('td', 'c-start', fmtDateTime(s.started_at));
+    tdStart.title = fmtDateTime(s.started_at);
+    tr.appendChild(tdStart);
+
+    tr.appendChild(el('td', 'c-dur num', fmtDuration(s.duration_s)));
+
+    const energy = isNum(Number(s.energy_mwh)) ? Number(s.energy_mwh).toFixed(2) : '—';
+    tr.appendChild(el('td', 'c-energy num', energy + ' mWh'));
+
+    tr.appendChild(el('td', 'c-rows num', isNum(Number(s.rows)) ? Number(s.rows).toLocaleString('en-US') : '—'));
+
+    const tdReason = el('td', 'c-reason');
+    const info = reasonInfo(s.end_reason);
+    const reason = el('span', 'reason' + (info.cls ? ' ' + info.cls : ''), info.text);
+    reason.title = s.end_reason ? String(s.end_reason) : '进行中';
+    tdReason.appendChild(reason);
+    tr.appendChild(tdReason);
+
+    const tdOps = el('td', 'c-ops');
+    const ops = el('div', 'ops');
+    const analyze = el('button', 'btn small ghost', '分析');
+    analyze.type = 'button';
+    analyze.dataset.act = 'analyze';
+    analyze.dataset.run = s.run_id;
+    analyze.title = '显示该会话的分析';
+    const exp = el('button', 'btn small ghost', '导出');
+    exp.type = 'button';
+    exp.dataset.act = 'export';
+    exp.dataset.run = s.run_id;
+    exp.title = state.demo ? '演示模式不执行后端操作' : '导出该会话的报告 zip';
+    exp.disabled = state.demo;
+    ops.appendChild(analyze);
+    ops.appendChild(exp);
+    tdOps.appendChild(ops);
+    tr.appendChild(tdOps);
+
+    body.appendChild(tr);
+  });
+  updateButtons();
+}
+
+function setCompare(runId, checked) {
+  let ids = state.compareIds.filter((x) => x !== runId);
+  if (checked) ids.push(runId);
+  if (ids.length > 2) {
+    const dropped = ids.shift();
+    toast('最多选两个会话做对比，已移出 ' + dropped, 'warn', 3600);
+  }
+  state.compareIds = ids;
+  renderSessions();
+  if (state.compareError) { state.compareError = ''; renderCompare(); }
+  updateButtons();
+}
+
+function compareRow(labelText, unit, base, other, deltaPct, verdict) {
+  const tr = el('tr');
+  const tdLabel = el('td');
+  tdLabel.appendChild(document.createTextNode(labelText));
+  if (unit) {
+    const unitSpan = el('span', 'muted', ' · ' + unit);
+    tdLabel.appendChild(unitSpan);
+  }
+  tr.appendChild(tdLabel);
+  tr.appendChild(el('td', 'num', fmtMetric(base)));
+  tr.appendChild(el('td', 'num', fmtMetric(other)));
+  tr.appendChild(el('td', 'num', isNum(deltaPct) ? (deltaPct > 0 ? '+' : '') + deltaPct.toFixed(1) + '%' : '—'));
+  const tdVerdict = el('td');
+  const map = {
+    better: { text: '▲ 变好', cls: 'better' },
+    worse: { text: '▼ 变差', cls: 'worse' },
+    same: { text: '持平', cls: '' },
+    na: { text: '不可比', cls: 'na' }
+  };
+  const info = map[verdict] || { text: verdict || '—', cls: 'na' };
+  const badge = el('span', 'verdict' + (info.cls ? ' ' + info.cls : ''), info.text);
+  badge.title = '判定由后端引擎给出：' + (verdict || '未知');
+  tdVerdict.appendChild(badge);
+  tr.appendChild(tdVerdict);
+  return tr;
+}
+
+function fmtMetric(v) {
+  if (!isNum(Number(v))) return '—';
+  const n = Number(v);
+  const abs = Math.abs(n);
+  const digits = abs >= 1000 ? 0 : abs >= 100 ? 1 : abs >= 1 ? 2 : 3;
+  return n.toFixed(digits);
+}
+
+function renderCompare() {
+  const panel = $('comparePanel');
+  const show = state.compareLoading || !!state.compare || !!state.compareError;
+  panel.classList.toggle('show', show);
+  if (!show) return;
+  const title = $('compareTitle');
+  const hint = $('compareHint');
+  const summary = $('compareSummary');
+  const body = $('compareBody');
+  const pre = $('compareText');
+  body.textContent = '';
+  pre.textContent = '';
+  summary.textContent = '';
+  summary.hidden = true;
+
+  if (state.compareLoading) {
+    title.textContent = '对比生成中…';
+    hint.textContent = '正在计算指标差值';
+    return;
+  }
+  if (state.compareError) {
+    title.textContent = '对比失败';
+    hint.textContent = state.compareError;
+    return;
+  }
+  const data = state.compare.data;
+  const nameOf = (id) => {
+    const s = state.sessions.find((x) => x.run_id === id);
+    return s ? (s.name || s.run_id) : id;
+  };
+  title.textContent = '对比结果 · A ' + nameOf(state.compare.a) + ' ↔ B ' + nameOf(state.compare.b);
+  hint.textContent = '差值 = (B − A) / |A| × 100% · 判定由后端引擎给出';
+  if (data.summary) {
+    summary.textContent = data.summary;
+    summary.hidden = false;
+  }
+  const metrics = Array.isArray(data.metrics) ? data.metrics : [];
+  if (!metrics.length) {
+    const tr = el('tr');
+    const td = el('td', 'empty-cell', '后端未返回可比指标');
+    td.colSpan = 5;
+    tr.appendChild(td);
+    body.appendChild(tr);
+  } else {
+    metrics.forEach((m) => {
+      body.appendChild(compareRow(m.label || m.name || '指标', m.unit, m.base, m.other, m.delta_pct, m.verdict));
+    });
+  }
+  pre.textContent = data.text || '';
+}
+
+/* ============================================================ api actions */
+async function refreshStatus() {
+  try {
+    const data = await api('/api/status');
+    clearError('状态');
+    applyStatus(data);
+  } catch (err) {
+    state.statusLoaded = true;
+    state.connected = false;
+    state.stale = true;
+    apiFailed(err, '状态');
+    renderHeader();
+    renderKpis();
+    renderWaveOverlay();
+    updateButtons();
+  }
+}
+
+async function refreshSessions() {
+  try {
+    const data = await api('/api/sessions');
+    clearError('会话列表');
+    state.sessions = Array.isArray(data && data.sessions) ? data.sessions : [];
+    if (state.pick && !state.sessions.some((s) => s.run_id === state.pick)) {
+      if (!state.analysis) state.pick = state.sessions.length ? state.sessions[0].run_id : null;
+    }
+    fillAnalysisSelect();
+    renderSessions();
+    $('libMeta').textContent = state.sessions.length
+      ? '共 ' + state.sessions.length + ' 个会话 · 刷新于 ' + fmtClock(Date.now() / 1000)
+      : '暂无历史会话';
+  } catch (err) {
+    apiFailed(err, '会话列表');
+    state.sessions = [];
+    renderSessions();
+  }
+}
+
+async function startSession() {
+  const vals = await openModal({
+    title: '开始采集',
+    desc: '新的测量会写入 out/sessions/<run_id>/，秒级日志逐秒落盘。',
+    fields: [{ name: '名称', label: '会话名称（可选）', value: '', placeholder: '例如：待机功耗-3 天', hint: '留空则按时间自动命名；之后可重命名' }],
+    confirmText: '开始采集'
+  });
+  if (!vals) return;
+  state.busy = true;
+  updateButtons();
+  try {
+    const name = vals['名称'];
+    const body = name ? { name } : {};
+    const res = await api('/api/session/start', { method: 'POST', body });
+    const runId = res && res.run && res.run.run_id ? res.run.run_id : '';
+    toast('已开始采集' + (runId ? ' · ' + runId : ''), 'ok', 5000);
+    await refreshStatus();
+    await refreshSessions();
+    if (runId) {
+      selectAnalysis(runId);
+    }
+  } catch (err) {
+    actionFailed(err, '开始采集');
+  } finally {
+    state.busy = false;
+    updateButtons();
+  }
+}
+
+async function stopSession() {
+  state.busy = true;
+  updateButtons();
+  try {
+    const res = await api('/api/session/stop', { method: 'POST', body: {} });
+    const runId = (res && res.run_id) || (state.run && state.run.run_id) || state.pick;
+    toast('已结束采集' + (runId ? ' · ' + runId : ''), 'ok', 5000);
+    await refreshStatus();
+    await refreshSessions();
+    if (runId) {
+      state.pick = runId;
+      selectAnalysis(runId, { force: true });
+    }
+  } catch (err) {
+    actionFailed(err, '结束采集');
+  } finally {
+    state.busy = false;
+    updateButtons();
+  }
+}
+
+function targetRunId() {
+  return (state.run && state.run.run_id) || state.pick || '';
+}
+
+async function renameSession() {
+  const runId = targetRunId();
+  if (!runId) {
+    toast('没有可重命名的会话', 'warn');
+    return;
+  }
+  const found = state.sessions.find((s) => s.run_id === runId);
+  const current = (found && found.name) || (state.run && state.run.name) || '';
+  const vals = await openModal({
+    title: '重命名会话',
+    desc: 'run_id 保持不变，只改显示名称（meta.name，会写回会话目录）。',
+    fields: [{ name: '名称', label: '新名称', value: current, required: true, placeholder: '例如：路由器待机 3 天' }],
+    confirmText: '保存'
+  });
+  if (!vals) return;
+  state.busy = true;
+  updateButtons();
+  try {
+    await api('/api/session/rename', { method: 'POST', body: { run_id: runId, name: vals['名称'] } });
+    toast('已重命名 · ' + vals['名称'], 'ok');
+    await refreshSessions();
+    await refreshStatus();
+    if (state.pick === runId) await loadAnalysis(runId, { force: true });
+  } catch (err) {
+    actionFailed(err, '重命名');
+  } finally {
+    state.busy = false;
+    updateButtons();
+  }
+}
+
+async function exportRun(runId) {
+  const target = runId || targetRunId();
+  if (!target) {
+    toast('没有可导出的会话', 'warn');
+    return;
+  }
+  const vals = await openModal({
+    title: '导出报告',
+    desc: '把 ' + target + ' 的报告、分析文本与秒级 CSV 打包为 zip。',
+    fields: [{ name: 'out_dir', label: '输出目录（可选）', value: '', placeholder: '留空使用默认目录', hint: '相对路径按项目根解析；由后端决定默认值' }],
+    confirmText: '导出'
+  });
+  if (!vals) return;
+  state.busy = true;
+  updateButtons();
+  toast('正在导出…', 'warn', 2400);
+  try {
+    const body = { run_id: target };
+    if (vals.out_dir) body.out_dir = vals.out_dir;
+    const res = await api('/api/session/export', { method: 'POST', body });
+    toast('已导出：' + (res && res.path ? res.path : '完成'), 'ok', 7000);
+  } catch (err) {
+    actionFailed(err, '导出');
+  } finally {
+    state.busy = false;
+    updateButtons();
+  }
+}
+
+async function compareSelected() {
+  const ids = state.compareIds.slice();
+  if (ids.length !== 2) return;
+  state.compareLoading = true;
+  state.compareError = '';
+  renderCompare();
+  updateButtons();
+  try {
+    const data = await api('/api/compare?run_a=' + encodeURIComponent(ids[0]) + '&run_b=' + encodeURIComponent(ids[1]));
+    state.compare = { data, a: ids[0], b: ids[1] };
+    clearError('对比');
+    renderCompare();
+  } catch (err) {
+    state.compare = null;
+    state.compareError = err.message;
+    apiFailed(err, '对比');
+    renderCompare();
+  } finally {
+    state.compareLoading = false;
+    updateButtons();
+    renderCompare();
+  }
+}
+
+/* =============================================================== websocket */
+let ws = null;
+let wsTimer = null;
+
+function wsUrl() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return proto + '//' + location.host + '/ws';
+}
+
+function sendWindowHint() {
+  if (state.demo) return;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    try { ws.send(JSON.stringify({ window_s: state.windowS })); } catch (e) { /* ignore */ }
+  }
+}
+
+function connectWS() {
+  if (state.demo) return;
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  if (location.protocol === 'file:') return;
+  try {
+    ws = new WebSocket(wsUrl());
+  } catch (e) {
+    scheduleWS();
+    return;
+  }
+  ws.onopen = () => {
+    state.wsOpen = true;
+    state.stale = false;
+    sendWindowHint();
+    renderHeader();
+    renderAlerts();
+  };
+  ws.onmessage = (event) => {
+    let msg = null;
+    try { msg = JSON.parse(event.data); } catch (e) { return; }
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'wave' || (Array.isArray(msg.v) && Array.isArray(msg.i))) {
+      onWave(msg);
+    } else if (msg.type === 'status') {
+      state.lastStatusAt = Date.now();
+      applyStatus(msg);
+      renderAlerts();
+    }
+  };
+  ws.onerror = () => { state.wsOpen = false; };
+  ws.onclose = () => {
+    state.wsOpen = false;
+    ws = null;
+    renderHeader();
+    renderAlerts();
+    scheduleWS();
+  };
+}
+
+function scheduleWS() {
+  if (state.demo || location.protocol === 'file:') return;
+  if (wsTimer) return;
+  wsTimer = setTimeout(() => {
+    wsTimer = null;
+    connectWS();
+  }, 1500);
+}
+
+function onWave(msg) {
+  state.waveMeta = msg;
+  state.wave = {
+    v: Array.isArray(msg.v) ? msg.v : [],
+    i: Array.isArray(msg.i) ? msg.i : [],
+    v_lo: Array.isArray(msg.v_lo) ? msg.v_lo : [],
+    v_hi: Array.isArray(msg.v_hi) ? msg.v_hi : [],
+    i_lo: Array.isArray(msg.i_lo) ? msg.i_lo : [],
+    i_hi: Array.isArray(msg.i_hi) ? msg.i_hi : []
+  };
+  state.lastWaveAt = Date.now();
+  if (msg.stats && typeof msg.stats === 'object') {
+    state.stats = msg.stats;
+    renderKpis();
+    renderWaveLegend();
+  }
+  if (state.bootPending) state.bootPending = false;
+  requestAnimationFrame(() => {
+    drawWave();
+    renderWaveMeta();
+    renderWaveOverlay();
+  });
+}
+
+/* ============================================================== demo data */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function demoWave(t, win, points) {
+  const v = [];
+  const i = [];
+  const vLo = [];
+  const vHi = [];
+  const iLo = [];
+  const iHi = [];
+  const n = points;
+  const period = 1.28;
+  const duty = 0.0484;
+  const t0 = t - win;
+  for (let k = 0; k < n; k++) {
+    const ts = t0 + (win * k) / (n - 1);
+    const phase = ((ts / period) % 1 + 1) % 1;
+    const active = phase < duty;
+    const vv = 3.312 + 0.0035 * Math.sin(2 * Math.PI * 0.7 * ts) -
+      (active ? 0.016 : 0) + 0.0006 * Math.sin(2 * Math.PI * 37 * ts);
+    const ii = active
+      ? 0.0269 * (0.94 + 0.06 * Math.sin(2 * Math.PI * 3.1 * ts))
+      : 0.000628 + 0.00005 * Math.sin(2 * Math.PI * 13.7 * ts);
+    v.push(vv);
+    i.push(ii);
+    vLo.push(vv - 0.0007);
+    vHi.push(vv + 0.0007);
+    iLo.push(Math.max(0, ii - 0.00004));
+    iHi.push(ii + 0.00004);
+  }
+  return { v, i, v_lo: vLo, v_hi: vHi, i_lo: iLo, i_hi: iHi };
+}
+
+function buildDemoAnalysis(session, index) {
+  const rand = mulberry32(4200 + index * 17);
+  const totalMwh = Math.max(0.1, Number(session.energy_mwh) || 1);
+  const minutesCount = 90;
+  const perMinute = [];
+  let weightSum = 0;
+  const weights = [];
+  for (let m = 0; m < minutesCount; m++) {
+    const w = 0.55 + rand() * 0.9;
+    weights.push(w);
+    weightSum += w;
+  }
+  for (let m = 0; m < minutesCount; m++) {
+    perMinute.push({
+      minute: m,
+      energy_mwh: +(totalMwh * weights[m] / weightSum).toFixed(4),
+      i_avg_a: 0.0006 * (0.8 + rand() * 0.5),
+      p_avg_w: 0.002 * (0.8 + rand() * 0.5)
+    });
+  }
+  const barCount = 300;
+  const totalJ = totalMwh * 3.6;
+  const bars = [];
+  for (let b = 0; b < barCount; b++) {
+    const spike = (b % 37 < 2) || (b % 53 < 1);
+    const base = totalJ / barCount;
+    bars.push(base * (spike ? 4.2 : 0.55 + rand() * 0.9));
+  }
+  const barSum = bars.reduce((s, v) => s + v, 0) || 1;
+  for (let b = 0; b < bars.length; b++) bars[b] = +(bars[b] * totalJ / barSum).toFixed(6);
+  const dom = 0.000628 * (1 + index * 0.35);
+  const edges = [];
+  const counts = [];
+  for (let e = 0; e <= 16; e++) {
+    edges.push(+(1e-5 * Math.pow(3000, e / 16)).toFixed(8));
+  }
+  const totalSamples = Math.max(120, Math.round(session.rows || 1200));
+  for (let b = 0; b < 16; b++) {
+    const center = Math.sqrt(edges[b] * edges[b + 1]);
+    const dist = Math.log(center / dom);
+    counts.push(Math.max(1, Math.round(totalSamples * 0.06 * Math.exp(-(dist * dist) / (2 * 0.75 * 0.75))) + 1));
+  }
+  const active = +(totalMwh * 0.0484).toFixed(3);
+  const idle = +(totalMwh - active).toFixed(3);
+  const duration = Math.max(2, Number(session.duration_s) || 60);
+  const report = {
+    samples: totalSamples,
+    duration_s: duration,
+    energy_mwh: +totalMwh.toFixed(3),
+    v_avg: 3.312,
+    v_min: 3.291,
+    v_max: 3.334,
+    i_avg_a: 0.000628 * (1 + index * 0.1),
+    i_min_a: 0.00011,
+    i_max_a: 0.0269,
+    p_avg_w: 0.01865,
+    p_max_w: 0.0942,
+    duty_ratio: 0.0484,
+    active_energy_mwh: active,
+    idle_energy_mwh: idle,
+    activity_threshold_a: 0.001,
+    battery_hours: 0.000628 > 0 ? 2000 / (0.628) : null
+  };
+  const text = [
+    '# 分析报告 · ' + (session.name || session.run_id),
+    '',
+    '数据：' + totalSamples.toLocaleString('en-US') + ' 秒（1 Hz 聚合）',
+    '实测时长：' + fmtDuration(duration),
+    '累计电量：' + totalMwh.toFixed(3) + ' mWh（' + (totalMwh / 1000).toFixed(6) + ' Wh）',
+    '平均功率：' + report.p_avg_w.toFixed(4) + ' W   峰值：' + report.p_max_w.toFixed(4) + ' W',
+    '电压：' + report.v_min.toFixed(4) + ' ~ ' + report.v_max.toFixed(4) + ' V（均 ' + report.v_avg.toFixed(4) + ' V）',
+    '',
+    '## 占空比与拆分',
+    '工作占空比：' + (report.duty_ratio * 100).toFixed(1) + '%（阈值 ' + (report.activity_threshold_a * 1000).toFixed(3) + ' mA）',
+    '工作电量：' + active.toFixed(3) + ' mWh    待机电量：' + idle.toFixed(3) + ' mWh',
+    '',
+    '## 周期行为识别',
+    '检测到事件：' + (session.rows ? Math.round(totalSamples / 1.28) : 0).toLocaleString('en-US') + ' 次（阈值 1.000 mA）',
+    '周期：1.28 s    抖动：0.004 s',
+    '事件密度：46.88 次/分    占空比：4.84%',
+    '',
+    '（示例数据：仅用于离线预览，非真实测量）'
+  ].join('\n');
+  return {
+    run_id: session.run_id,
+    name: session.name,
+    seconds: totalSamples,
+    report,
+    pulses: {
+      count: Math.round(totalSamples / 1.28),
+      threshold_a: 0.001,
+      period_s: 1.28,
+      duty_ratio: 0.0484,
+      events_per_minute: 46.88,
+      energy_per_event_j: 0.000321,
+      jitter_s: 0.004
+    },
+    histogram: { edges, counts, dominant_center: dom, total: counts.reduce((s, c) => s + c, 0) },
+    energy_bars_j: bars,
+    bar_width_s: 1,
+    per_minute: perMinute,
+    text
+  };
+}
+
+function buildDemoData() {
+  const now = Date.now() / 1000;
+  const sessions = [
+    { run_id: '20261206-102233-c0de', name: '演示-充电曲线', started_at: now - 22341, duration_s: 22341, energy_mwh: 115.84, rows: 22341, end_reason: '进行中' },
+    { run_id: '20261205-221047-8c1e', name: '演示-待机功耗', started_at: now - 172800, duration_s: 172800, energy_mwh: 982.40, rows: 172800, end_reason: 'manual' },
+    { run_id: '20261204-061512-77aa', name: '演示-脉冲负载', started_at: now - 5400, duration_s: 5400, energy_mwh: 62.71, rows: 5400, end_reason: 'auto_stop' },
+    { run_id: '20261203-120005-1f2e', name: '演示-蓝牙广播', started_at: now - 7200, duration_s: 7200, energy_mwh: 31.20, rows: 7200, end_reason: 'device_lost' },
+    { run_id: '20261202-090000-9b1d', name: '演示-传感器唤醒', started_at: now - 3600, duration_s: 3600, energy_mwh: 9.84, rows: 3600, end_reason: 'restart' }
+  ];
+  const analyses = {};
+  sessions.forEach((s, idx) => { analyses[s.run_id] = buildDemoAnalysis(s, idx); });
+  const run = sessions[0];
+  const stats = {
+    energy_wh: 0.11584, energy_mwh: 115.84, elapsed_s: 22341, average_power_w: 0.01865,
+    v_last: 3.312, i_last: 0.000628, p_last: 0.00208, sample_rate_hz: 10000,
+    gaps: 1, journal_rows: 22341, dropped_packets: 0, v_min: 3.291, v_max: 3.334, i_max: 0.0269
+  };
+  return {
+    sessions,
+    analyses,
+    status: {
+      connected: true,
+      session_running: true,
+      run: { run_id: run.run_id, name: run.name, started_at: run.started_at, end_reason: '' },
+      stats
+    }
+  };
+}
+
+function startDemo() {
+  const demo = buildDemoData();
+  state.demoData = demo;
+  applyStatus(demo.status);
+  state.sessions = demo.sessions;
+  state.statusLoaded = true;
+  state.connected = true;
+  state.running = true;
+  state.run = demo.status.run;
+  state.stats = demo.status.stats;
+  state.pick = demo.sessions[0].run_id;
+  state.analysis = demo.analyses[state.pick];
+  state.bootPending = false;
+  state.lastStatusAt = Date.now();
+  $('demoBar').classList.add('show');
+  fillAnalysisSelect();
+  renderSessions();
+  renderKpis();
+  renderWaveMeta();
+  renderWaveLegend();
+  renderAnalysisMeta();
+  drawAllCharts();
+  state.analysisToken += 1;
+
+  const t0 = performance.now();
+  state.demoTimer = setInterval(() => {
+    const t = (performance.now() - t0) / 1000;
+    const win = state.windowS;
+    const snap = demoWave(t, win, 1200);
+    onWave({
+      type: 'wave', window_s: win, samples: Math.round(win * 10000), sample_rate: 10000,
+      v: snap.v, i: snap.i,
+      v_lo: snap.v_lo, v_hi: snap.v_hi, i_lo: snap.i_lo, i_hi: snap.i_hi,
+      stats: state.stats
+    });
+  }, 100);
+  setInterval(() => { state.lastStatusAt = Date.now(); }, 1000);
+}
+
+/* ================================================================== boot */
+function scheduleDrawAll() {
+  if (scheduleDrawAll.pending) return;
+  scheduleDrawAll.pending = true;
+  requestAnimationFrame(() => {
+    scheduleDrawAll.pending = false;
+    drawAllCharts();
+  });
+}
+
+function startTimers() {
+  setInterval(() => {
+    const now = Date.now();
+    if (!state.demo && state.lastStatusAt && now - state.lastStatusAt > 3000) {
+      if (!state.stale) {
+        state.stale = true;
+        renderKpis();
+        renderAlerts();
+        renderWaveOverlay();
+      }
+    } else if (state.stale) {
+      state.stale = false;
+      renderKpis();
+      renderAlerts();
+      renderWaveOverlay();
+    }
+    renderWaveOverlay();
+    if (!state.demo) refreshStatus();
+  }, 5000);
+  setInterval(() => { renderWaveOverlay(); }, 1000);
+}
+
+async function boot() {
+  bindEvents();
+  drawAllCharts();
+
+  if (state.demo) {
+    startDemo();
+    return;
+  }
+
+  if (location.protocol === 'file:') {
+    state.fatal = '接口不可达：页面以 file:// 打开，浏览器会阻止 fetch/WebSocket。请通过本地服务 127.0.0.1:8767 打开（桌面窗口会自动使用该地址）；如需离线看图表，可在地址后加 ?demo=1。';
+    state.bootPending = false;
+    state.statusLoaded = true;
+    renderHeader();
+    renderKpis();
+    renderAlerts();
+    updateButtons();
+    renderSessions();
+    renderAnalysisMeta();
+    drawAllCharts();
+    return;
+  }
+
+  await refreshStatus();
+  await refreshSessions();
+  state.bootPending = false;
+  renderHeader();
+  renderKpis();
+  updateButtons();
+
+  if (!state.pick) {
+    state.pick = (state.run && state.run.run_id) || (state.sessions.length ? state.sessions[0].run_id : null);
+  }
+  fillAnalysisSelect();
+  renderSessions();
+  if (state.pick) {
+    await loadAnalysis(state.pick);
+  } else {
+    renderAnalysisMeta();
+    drawCharts();
+  }
+  connectWS();
+  startTimers();
+}
+
+/* ================================================================ events */
+function bindEvents() {
+  $('btnStart').addEventListener('click', startSession);
+  $('btnStop').addEventListener('click', stopSession);
+  $('btnRename').addEventListener('click', renameSession);
+  $('btnExport').addEventListener('click', () => exportRun(''));
+  $('btnRefresh').addEventListener('click', async () => {
+    state.busy = true;
+    updateButtons();
+    await refreshStatus();
+    await refreshSessions();
+    state.busy = false;
+    updateButtons();
+    toast('会话列表已刷新', 'ok', 2400);
+  });
+  $('btnCompare').addEventListener('click', compareSelected);
+  $('btnAnalysisRefresh').addEventListener('click', () => {
+    if (state.pick) loadAnalysis(state.pick, { force: true });
+  });
+  $('btnLog').addEventListener('click', () => {
+    state.logHist = !state.logHist;
+    drawHistogram();
+  });
+  $('alertClose').addEventListener('click', dismissAlerts);
+
+  document.querySelectorAll('#winSeg button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.windowS = parseFloat(btn.dataset.w) || 1;
+      document.querySelectorAll('#winSeg button').forEach((b) => b.classList.toggle('active', b === btn));
+      sendWindowHint();
+      renderWaveMeta();
+      drawWave();
+    });
+  });
+  $('chV').addEventListener('change', (ev) => {
+    state.showV = ev.target.checked;
+    drawWave();
+    renderWaveLegend();
+  });
+  $('chI').addEventListener('change', (ev) => {
+    state.showI = ev.target.checked;
+    drawWave();
+    renderWaveLegend();
+  });
+
+  const body = $('sessionsBody');
+  body.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('button[data-act]');
+    const row = ev.target.closest('tr[data-run]');
+    if (btn && row) {
+      ev.stopPropagation();
+      const runId = btn.dataset.run || row.dataset.run;
+      if (btn.dataset.act === 'analyze') selectAnalysis(runId);
+      else if (btn.dataset.act === 'export') exportRun(runId);
+      return;
+    }
+    if (ev.target.closest('input,label')) return;
+    if (row) selectAnalysis(row.dataset.run);
+  });
+  body.addEventListener('change', (ev) => {
+    const t = ev.target;
+    if (t.matches && t.matches('input[name="analysisPick"]')) {
+      selectAnalysis(t.value);
+    } else if (t.matches && t.matches('input.cmp')) {
+      setCompare(t.value, t.checked);
+    }
+  });
+
+  const sel = $('analysisSelect');
+  sel.addEventListener('change', () => {
+    if (sel.value) selectAnalysis(sel.value);
+  });
+
+  window.addEventListener('resize', scheduleDrawAll, { passive: true });
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(scheduleDrawAll);
+    document.querySelectorAll('canvas').forEach((cv) => ro.observe(cv));
+  }
+}
+
+/* ================================================================== start */
+boot();
+</script>
+</body>
+</html>

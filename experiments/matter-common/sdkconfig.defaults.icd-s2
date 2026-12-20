@@ -1,0 +1,11 @@
+# S2: Matter ICD (Intermittently Connected Device) server -- upstream-supported sleepy path.
+# Mirrors esp-matter/examples/icd_app/sdkconfig.defaults.lit (the reference LIT configuration):
+# a LIT ICD may use a slow poll far above 15 s (CHIP static-asserts that requirement).
+CONFIG_ENABLE_ICD_SERVER=y
+CONFIG_ENABLE_ICD_LIT=y
+CONFIG_ICD_SLOW_POLL_INTERVAL_MS=120000
+CONFIG_ICD_IDLE_MODE_INTERVAL_SEC=600
+CONFIG_ICD_ACTIVE_MODE_THRESHOLD_MS=5000
+CONFIG_ICD_CLIENTS_SUPPORTED_PER_FABRIC=2
+CONFIG_ICD_MAX_NOTIFICATION_SUBSCRIBERS=2
+CONFIG_ENABLE_EXTENDED_DISCOVERY=y

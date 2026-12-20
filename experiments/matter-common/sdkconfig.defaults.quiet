@@ -1,0 +1,10 @@
+# Measurement profile: no console, no logs.
+# The console (UART0 + USB-Serial-JTAG secondary) keeps the peripheral clocked and can hold PM locks,
+# so a capture taken with logging enabled is an upper bound, not the real idle current. This profile is
+# only used for the measurement build; the preflight build keeps logs so the boot can be verified.
+CONFIG_LOG_DEFAULT_LEVEL_NONE=y
+CONFIG_LOG_MAXIMUM_LEVEL=0
+CONFIG_ESP_CONSOLE_NONE=y
+CONFIG_ESP_CONSOLE_UART_DEFAULT=n
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=n
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG_ENABLED=n

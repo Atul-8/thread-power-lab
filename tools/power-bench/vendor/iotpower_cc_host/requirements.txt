@@ -1,0 +1,9 @@
+# IoT Power CC 自研上位机 — 依赖
+# 安装：python -m pip install -r requirements.txt
+pyusb>=1.2
+libusb-package>=1.0
+numpy>=1.26
+fastapi>=0.110
+uvicorn>=0.27
+# 桌面窗口（WebView2 内嵌）；缺失时自动回退到 Edge --app 模式
+pywebview>=5.0

@@ -1,0 +1,19 @@
+# ESP32-C5 + Thread for esp-matter sensors example
+# Per esp-matter docs/en/developing.rst (esp32c5/c6 section):
+#   To enable Thread: CONFIG_OPENTHREAD_ENABLED=y, CONFIG_ENABLE_WIFI_STATION=n, CONFIG_USE_MINIMAL_MDNS=n
+# Thread options mirrored from examples/sensors/sdkconfig.defaults.esp32h2
+CONFIG_OPENTHREAD_ENABLED=y
+CONFIG_OPENTHREAD_SRP_CLIENT=y
+CONFIG_OPENTHREAD_LOG_LEVEL_DYNAMIC=n
+CONFIG_OPENTHREAD_LOG_LEVEL_NOTE=y
+CONFIG_OPENTHREAD_CLI=n
+
+# LwIP config for OpenThread
+CONFIG_LWIP_IPV6_NUM_ADDRESSES=8
+CONFIG_LWIP_MULTICAST_PING=y
+
+# MDNS platform
+CONFIG_USE_MINIMAL_MDNS=n
+
+# Disable STA for Thread
+CONFIG_ENABLE_WIFI_STATION=n

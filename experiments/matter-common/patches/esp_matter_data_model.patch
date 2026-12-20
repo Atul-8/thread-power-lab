@@ -1,0 +1,29 @@
+diff --git a/components/esp_matter/data_model/esp_matter_data_model.cpp b/components/esp_matter/data_model/esp_matter_data_model.cpp
+index 1a86f6f..8ea5cb9 100644
+--- a/components/esp_matter/data_model/esp_matter_data_model.cpp
++++ b/components/esp_matter/data_model/esp_matter_data_model.cpp
+@@ -1039,6 +1039,9 @@ esp_err_t set_val(uint16_t endpoint_id, uint32_t cluster_id, uint32_t attribute_
+                           chip::app::ConcreteClusterPath(endpoint_id, cluster_id)) != nullptr;
+     // Internally managed attributes are set using cluster specific APIs
+     bool managed_internally = (flags & ATTRIBUTE_FLAG_MANAGED_INTERNALLY);
++    /* TEMP DIAG (P0-B, remove after set_val 262 root-cause): */
++    ESP_LOGI(TAG, "set_val diag ep=%u cl=0x%08" PRIX32 " at=0x%08" PRIX32 " flags=0x%x writable=%d sci_served=%d managed=%d",
++             endpoint_id, cluster_id, attribute_id, flags, (int)writable, (int)sci_served, (int)managed_internally);
+ 
+     if (!(sci_served || managed_internally)) {
+         // esp-matter-managed attribute: the esp-matter store is the source of truth.
+@@ -1049,7 +1052,13 @@ esp_err_t set_val(uint16_t endpoint_id, uint32_t cluster_id, uint32_t attribute_
+         return set_val_via_write_attribute(endpoint_id, cluster_id, attribute_id, val, call_callbacks);
+     }
+ 
+-    return ESP_ERR_NOT_SUPPORTED;
++    /* P0-B fix: a readonly, esp-matter-stored attribute (e.g. MeasuredValue from
++       a sensor driver) is updated by its owner application through
++       attribute::update(). The esp-matter store is the source of truth for it;
++       the registry-served cluster object is fed separately by the app via its
++       integration API. Without this branch such updates returned
++       ESP_ERR_NOT_SUPPORTED. */
++    return attribute::set_val_internal(attr, val, call_callbacks);
+ }
+ 
+ esp_err_t set_val(attribute_t *attribute, esp_matter_attr_val_t *val, bool call_callbacks)

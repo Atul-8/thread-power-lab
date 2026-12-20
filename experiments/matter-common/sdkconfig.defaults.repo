@@ -1,0 +1,23 @@
+# Project-owned defaults for the esp-matter sensors example on ESP32-C5 + Thread.
+# Loaded after the example's own sdkconfig.defaults / sdkconfig.defaults.esp32c5.
+# Mirror of experiments/matter-s1-no-sleep build inputs; keep this file authoritative.
+
+# Thread (esp-matter docs/en/developing.rst: c5/c6 needs OPENTHREAD_ENABLED, no Wi-Fi STA)
+CONFIG_OPENTHREAD_ENABLED=y
+CONFIG_OPENTHREAD_SRP_CLIENT=y
+CONFIG_OPENTHREAD_LOG_LEVEL_DYNAMIC=n
+CONFIG_OPENTHREAD_LOG_LEVEL_NOTE=y
+CONFIG_OPENTHREAD_CLI=n
+CONFIG_LWIP_IPV6_NUM_ADDRESSES=8
+CONFIG_LWIP_MULTICAST_PING=y
+CONFIG_USE_MINIMAL_MDNS=n
+CONFIG_ENABLE_WIFI_STATION=n
+
+# i2c: the example's legacy driver and the new driver_ng coexist for the BME680/SHTC3 path;
+# without this the app aborts with "i2c: CONFLICT! driver_ng is not allowed to be used with
+# this old driver" and ends up in a boot loop.
+CONFIG_I2C_SKIP_LEGACY_CONFLICT_CHECK=y
+
+# Keep the console readable on the USB-UART bridge for pairing/Thread diagnostics.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y

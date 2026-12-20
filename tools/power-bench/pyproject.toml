@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "powerbench"
+version = "0.1.0"
+description = "Current-meter capture and analysis harness for the Thread power lab"
+requires-python = ">=3.10"
+dependencies = ["pyyaml>=6.0", "numpy>=1.26", "pyusb>=1.2", "libusb-package>=1.0"]
+
+[project.optional-dependencies]
+plots = ["matplotlib>=3.7"]
+serial = ["pyserial>=3.5"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+powerbench = "powerbench.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["powerbench*"]

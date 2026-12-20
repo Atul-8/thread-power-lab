@@ -1,0 +1,43 @@
+reference/
+__pycache__/
+*.pyc
+
+# 姣忎釜瀹為獙鏄嫭绔嬪伐绋嬶細鏋勫缓浜х墿涓庡師濮嬫暟鎹笉鍏ュ簱
+experiments/*/build*/
+experiments/*/.esphome/
+experiments/*/data/
+experiments/*/secrets.yaml
+experiments/*/results/*.csv
+experiments/*/results/*.json
+
+# 鏃ц８ OT 鍥轰欢鏋勫缓鐩綍锛堝凡閫€浼戯紝浠呯暀妗ｆ锛?embedded/firmware-thread/build/
+
+# 宸ュ叿
+tools/power-bench/.venv/
+tools/power-bench/**/__pycache__/
+tools/power-bench/*.egg-info/
+
+# 姹囨€讳骇鐗?results/sessions/
+results/powerbench/
+
+# MG24 鍘傚晢鍥轰欢
+01_mg24_rcp/firmware/*.gbl
+01_mg24_rcp/firmware/*.bin
+01_mg24_rcp/vendor-tools/
+.venv-flasher/
+
+# 涓存椂鑴氭墜鏋朵笌璋冭瘯鐩綍
+pretest/
+.tmp_*
+tools/s3-reset/build/
+experiments/*/build55/
+experiments/*/build-debug/
+experiments/*/scripts/openocd/
+
+# 临时调试目录与大块原始采集数据（不入库；可复现）
+.tmp/
+tools/power-bench/results/sessions/
+embedded/firmware-thread/build/
+
+# powerbench 临时输出目录（不入库）
+_scratch/

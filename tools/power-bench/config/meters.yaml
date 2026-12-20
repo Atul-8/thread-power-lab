@@ -1,0 +1,29 @@
+# Meter driver configuration.
+#
+# type: manual | file_csv | serial_stream
+# serial_stream only decodes a line pattern you configure here; there is no
+# built-in protocol guess for an unknown meter model.
+
+meters:
+  iotpower_cc:
+    type: iotpower_cc
+    note: >-
+      LuatOS IoT Power CC via vendored host (WinUSB). 10 kHz raw sampling,
+      10 Hz archive buckets (1000 samples/row); uA-level values kept.
+      Adds idle/active split to results/idle_active.csv.
+
+  manual:
+    type: manual
+
+  csv_generic:
+    type: file_csv
+    time_column: "time_s"
+    current_column: "current_mA"
+    time_unit: s
+    current_unit: mA
+
+  serial_generic:
+    type: serial_stream
+    port: "COM3"
+    baud: 115200
+    line_pattern: '^t=(?P<t>[0-9.]+),mA=(?P<ma>[0-9.]+)$'

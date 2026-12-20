@@ -1,0 +1,47 @@
+# AUTO-GENERATED, DO NOT EDIT.
+#
+# Source: experiment.yaml (single source of truth)
+# Generator: tools/gen_esphome.py
+#
+# Owns i2c + the single bme680 platform so that the ESPHome path uses the
+# exact same sensor configuration as firmware-thread.
+
+substitutions:
+  exp_sample_interval: "120s"
+  exp_i2c_sda: "GPIO9"
+  exp_i2c_scl: "GPIO10"
+  exp_i2c_frequency: "100kHz"
+  exp_i2c_address: "0x76"
+  exp_os_temperature: "8X"
+  exp_os_pressure: "4X"
+  exp_os_humidity: "4X"
+  exp_iir_filter: "3X"
+  exp_heater_enabled: "true"
+  exp_heater_temperature: "320"
+  exp_heater_duration: "150ms"
+
+i2c:
+  sda: ${exp_i2c_sda}
+  scl: ${exp_i2c_scl}
+  frequency: ${exp_i2c_frequency}
+  scan: false
+
+sensor:
+  - platform: bme680
+    address: ${exp_i2c_address}
+    iir_filter: ${exp_iir_filter}
+    update_interval: ${exp_sample_interval}
+    heater:
+      temperature: ${exp_heater_temperature}
+      duration: ${exp_heater_duration}
+    temperature:
+      name: Temperature
+      oversampling: ${exp_os_temperature}
+    humidity:
+      name: Humidity
+      oversampling: ${exp_os_humidity}
+    pressure:
+      name: Pressure
+      oversampling: ${exp_os_pressure}
+    gas_resistance:
+      name: Gas resistance

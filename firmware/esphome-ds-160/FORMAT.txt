@@ -1,0 +1,2 @@
+esphome
+ESPHome deep_sleep 6 s awake + 114 s sleep, 160 MHz
